@@ -1,0 +1,131 @@
+{
+  "name": "webmcp-testkit",
+  "version": "0.0.0",
+  "description": "Deterministic WebMCP tool testing for Vitest, Jest and Mocha",
+  "keywords": [
+    "jest",
+    "json-schema",
+    "mocha",
+    "testing",
+    "testkit",
+    "vitest",
+    "webmcp"
+  ],
+  "homepage": "https://github.com/ntnyq/webmcp-testkit#readme",
+  "bugs": {
+    "url": "https://github.com/ntnyq/webmcp-testkit/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "ntnyq",
+    "email": "ntnyq13@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ntnyq/webmcp-testkit.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./ajv": {
+      "types": "./dist/ajv.d.ts",
+      "default": "./dist/ajv.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "default": "./dist/vitest.js"
+    },
+    "./jest": {
+      "types": "./dist/jest.d.ts",
+      "default": "./dist/jest.js"
+    },
+    "./mocha": {
+      "types": "./dist/mocha.d.ts",
+      "default": "./dist/mocha.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint",
+    "prepare": "husky",
+    "prepublishOnly": "pnpm run release:check",
+    "release": "run-s release:check release:version",
+    "release:check": "run-s format:check lint build typecheck test test:package",
+    "release:version": "bumpp",
+    "test": "run-s test:vitest test:jest test:mocha",
+    "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.mjs --runInBand",
+    "test:mocha": "mocha \"tests/mocha/**/*.test.mjs\" \"examples/mocha/**/*.test.mjs\"",
+    "test:package": "node scripts/checkPackage.mjs",
+    "test:vitest": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  },
+  "devDependencies": {
+    "@jest/globals": "^30.5.1",
+    "@ntnyq/tsconfig": "^3.1.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^26.4.1",
+    "bumpp": "^12.3.0",
+    "expect": "^30.5.1",
+    "husky": "^9.1.7",
+    "jest": "^30.5.1",
+    "mocha": "^12.0.0",
+    "nano-staged": "^1.0.2",
+    "npm-run-all2": "^9.0.3",
+    "oxfmt": "^0.66.0",
+    "oxlint": "^1.81.0",
+    "tsdown": "^0.23.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0"
+  },
+  "peerDependencies": {
+    "@jest/globals": "^30.5.1",
+    "expect": "^30.5.1",
+    "jest": "^30.5.1",
+    "mocha": "^12.0.0",
+    "vitest": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    },
+    "jest": {
+      "optional": true
+    },
+    "@jest/globals": {
+      "optional": true
+    },
+    "expect": {
+      "optional": true
+    },
+    "mocha": {
+      "optional": true
+    }
+  },
+  "nano-staged": {
+    "*.{js,ts,mjs,tsx}": "oxlint --fix --no-error-on-unmatched-pattern",
+    "*": "oxfmt --no-error-on-unmatched-pattern"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "packageManager": "pnpm@12.3.4"
+}
