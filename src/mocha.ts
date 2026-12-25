@@ -13,7 +13,9 @@ export function setupWebMcp(
   options: WebMcpSetupOptions = {},
 ): () => WebMcpTestkit {
   const lifecycle = createWebMcpLifecycle(options)
+
   beforeEach(lifecycle.beforeEach)
   afterEach(lifecycle.afterEach)
+
   return lifecycle.getWebMcp
 }

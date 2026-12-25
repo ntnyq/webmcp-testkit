@@ -7,13 +7,18 @@ import { test } from 'webmcp-testkit/vitest'
 function createTool(
   execute: ToolDefinition['execute'] = input => input,
 ): ToolDefinition {
-  return { name: 'echo', description: 'Echo JSON input', execute }
+  return {
+    name: 'echo',
+    description: 'Echo JSON input',
+    execute,
+  }
 }
 
 test.for([null, [], 'text', 1, true])(
   'rejects non-object input: %j',
   async (input, { webmcp, expect }) => {
     const execute = vi.fn<ToolDefinition['execute']>()
+
     await webmcp.registrar.registerTool(createTool(execute))
     await expect(webmcp.callTool('echo', input)).rejects.toMatchObject({
       code: 'INVALID_INPUT',
@@ -27,8 +32,10 @@ test('cyclic inputs and outputs fail at their JSON boundary', async ({
   expect,
 }) => {
   const cycle: Record<string, unknown> = {}
+
   cycle['self'] = cycle
   const execute = vi.fn<ToolDefinition['execute']>(() => cycle)
+
   await webmcp.registrar.registerTool(createTool(execute))
   await expect(webmcp.callTool('echo', cycle)).rejects.toMatchObject({
     code: 'SERIALIZATION_ERROR',
@@ -46,11 +53,14 @@ test('input is captured when the call starts and output is detached', async ({
 }) => {
   const output = { nested: { count: 2 } }
   const execute = vi.fn<ToolDefinition['execute']>(() => output)
+
   await webmcp.registrar.registerTool(createTool(execute))
   const input = { nested: { count: 1 } }
   const pending = webmcp.callTool('echo', input)
+
   input.nested.count = 99
   const result = await pending
+
   output.nested.count = 99
   expect(execute.mock.calls[0]?.[0]).toEqual({ nested: { count: 1 } })
   expect(result.value).toEqual({ nested: { count: 2 } })
@@ -66,23 +76,29 @@ test('metadata, nested schemas, callbacks and history are captured independently
     inputSchema: schema,
     annotations: { readOnlyHint: true },
   }
+
   await webmcp.registrar.registerTool(tool)
   schema.properties.count.type = 'string'
   tool.annotations.readOnlyHint = false
   tool.execute = () => 'replacement'
   const [metadata] = webmcp.listTools()
+
   expect(metadata?.annotations).toEqual({ readOnlyHint: true })
+
   if (metadata?.inputSchema) {
     metadata.inputSchema['properties'] = {}
   }
+
   expect(await webmcp.callTool('echo', { count: 1 })).toEqual({
     serialized: '"original"',
     value: 'original',
   })
   const [record] = webmcp.getCalls()
+
   if (record) {
     record.status = 'failed'
   }
+
   expect(webmcp.getCalls()[0]?.status).toBe('succeeded')
   await expect(webmcp.callTool('echo', { count: '1' })).rejects.toMatchObject({
     code: 'INVALID_INPUT',
@@ -142,12 +158,14 @@ test('registration abort and dispose during compilation prevent a commit', async
   const controller = new AbortController()
   const webmcp = createWebMcpTestkit({
     validator: {
-      compile: () => {
+      compile() {
         controller.abort()
+
         return () => []
       },
     },
   })
+
   try {
     await expect(
       webmcp.registrar.registerTool(createTool(), {
@@ -158,14 +176,17 @@ test('registration abort and dispose during compilation prevent a commit', async
   } finally {
     webmcp.dispose()
   }
+
   const disposed = createWebMcpTestkit({
     validator: {
-      compile: () => {
+      compile() {
         disposed.dispose()
+
         return () => []
       },
     },
   })
+
   await expect(
     disposed.registrar.registerTool(createTool()),
   ).rejects.toMatchObject({ code: 'DISPOSED' })
@@ -177,11 +198,13 @@ test('dispose during input serialization prevents execution', async ({
   expect,
 }) => {
   const execute = vi.fn<ToolDefinition['execute']>(() => 'unexpected')
+
   await webmcp.registrar.registerTool(createTool(execute))
   await expect(
     webmcp.callTool('echo', {
       toJSON() {
         webmcp.dispose()
+
         return {}
       },
     }),
@@ -195,11 +218,15 @@ test('abort during output serialization cannot report success', async ({
   expect,
 }) => {
   const controller = new AbortController()
+
   await webmcp.registrar.registerTool(
     createTool(() => ({
       toJSON() {
         controller.abort('serialize cancellation')
-        return { ok: true }
+
+        return {
+          ok: true,
+        }
       },
     })),
   )
@@ -216,9 +243,11 @@ test('cancellation wins over callback rejection and skips late serialization', a
   const output = Promise.withResolvers<unknown>()
   const controller = new AbortController()
   const toJSON = vi.fn<() => object>(() => ({}))
+
   await webmcp.registrar.registerTool(createTool(() => output.promise))
   const pending = webmcp.callTool('echo', {}, { signal: controller.signal })
   const assertion = expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
+
   await Promise.resolve()
   controller.abort()
   await assertion
@@ -235,10 +264,12 @@ test('one cancelled call does not affect another call of the same tool', async (
 }) => {
   const output = Promise.withResolvers<string>()
   const controller = new AbortController()
+
   await webmcp.registrar.registerTool(createTool(() => output.promise))
   const first = webmcp.callTool('echo', {}, { signal: controller.signal })
   const second = webmcp.callTool('echo')
   const assertion = expect(first).rejects.toMatchObject({ code: 'ABORTED' })
+
   controller.abort()
   await assertion
   output.resolve('done')
@@ -254,9 +285,11 @@ test('success removes cancellation listeners and timers', async ({
   expect,
 }) => {
   vi.useFakeTimers()
+
   try {
     const controller = new AbortController()
     const remove = vi.spyOn(controller.signal, 'removeEventListener')
+
     await webmcp.registrar.registerTool(createTool())
     await webmcp.callTool('echo', {}, { signal: controller.signal })
     expect(vi.getTimerCount()).toBe(0)

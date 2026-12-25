@@ -4,6 +4,7 @@ import { setupWebMcp } from 'webmcp-testkit/mocha'
 
 describe('Mocha integration', () => {
   const getWebMcp = setupWebMcp({ timeoutMs: 20 })
+  /** @type {ReturnType<typeof getWebMcp>[]} */
   const instances = []
 
   beforeEach(() => {
@@ -13,6 +14,7 @@ describe('Mocha integration', () => {
   after(() => {
     assert.equal(new Set(instances).size, instances.length)
     assert.throws(getWebMcp, { code: 'NO_ACTIVE_TEST' })
+
     for (const webmcp of instances) {
       assert.deepEqual(webmcp.listTools(), [])
       webmcp.assertIdle()
@@ -22,6 +24,7 @@ describe('Mocha integration', () => {
   for (const count of [1, 2]) {
     it(`registers the same name in a fresh test: ${count}`, async () => {
       const webmcp = getWebMcp()
+
       assert.deepEqual(webmcp.listTools(), [])
       assert.deepEqual(webmcp.getCalls(), [])
       await webmcp.registrar.registerTool({
@@ -47,6 +50,7 @@ describe('Mocha integration', () => {
   it('configured call timeout is separate from the Mocha timeout', async function checkTimeout() {
     this.timeout(1000)
     const webmcp = getWebMcp()
+
     await webmcp.registrar.registerTool({
       name: 'slow',
       description: 'Never completes',
@@ -59,6 +63,7 @@ describe('Mocha integration', () => {
   it('registration cancellation removes tools', async () => {
     const webmcp = getWebMcp()
     const registration = new AbortController()
+
     await webmcp.registrar.registerTool(
       { name: 'owned', description: 'Owned registration', execute: () => null },
       { signal: registration.signal },
@@ -69,6 +74,7 @@ describe('Mocha integration', () => {
 
   describe('nested setup owns another kit', () => {
     const getNestedWebMcp = setupWebMcp()
+
     it('does not replace the parent suite kit', async () => {
       assert.notEqual(getNestedWebMcp(), getWebMcp())
       await Promise.all(
@@ -92,8 +98,10 @@ describe('custom validation', () => {
       compile: () => () => [{ path: '', keyword: 'custom', message: 'Denied' }],
     },
   })
+
   it('uses a supplied validator', async () => {
     const webmcp = getWebMcp()
+
     await webmcp.registrar.registerTool({
       name: 'denied',
       description: 'Custom validation',

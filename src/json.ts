@@ -2,10 +2,13 @@ import { WebMcpTestkitError } from './errors.js'
 
 export function serializeJson(value: unknown): string {
   try {
-    const serialized = JSON.stringify(value)
-    if (serialized === undefined) {
+    // JSON.stringify can return undefined for unsupported root values.
+    const serialized: unknown = JSON.stringify(value)
+
+    if (typeof serialized !== 'string') {
       throw new TypeError('JSON.stringify returned undefined')
     }
+
     return serialized
   } catch (error) {
     throw new WebMcpTestkitError(

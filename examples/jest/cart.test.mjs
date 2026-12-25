@@ -7,6 +7,7 @@ const getWebMcp = setupWebMcp()
 test('adds a product to the cart', async () => {
   const webmcp = getWebMcp()
   const cart = []
+
   await webmcp.registrar.registerTool({
     name: 'cart.add',
     description: 'Add a product to the cart',
@@ -17,7 +18,10 @@ test('adds a product to the cart', async () => {
     },
     execute(input) {
       cart.push(input['sku'])
-      return { count: cart.length }
+
+      return {
+        count: cart.length,
+      }
     },
   })
   expect(webmcp.listTools()).toHaveTool('cart.add')

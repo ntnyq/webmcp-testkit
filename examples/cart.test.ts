@@ -8,12 +8,14 @@ test('registration, execution and unmount follow the application lifecycle', asy
 }) => {
   const state: CartState = { quantities: {} }
   const unmount = await registerCartTool(webmcp.registrar, state)
+
   try {
     expect(webmcp.listTools()).toHaveTool('cart.add')
     const result = await webmcp.callTool('cart.add', {
       sku: 'book',
       quantity: 2,
     })
+
     expect(result.value).toEqual({ sku: 'book', quantity: 2 })
     expect(state.quantities).toEqual({ book: 2 })
     expect(webmcp.getCalls()).toEqual([
@@ -22,12 +24,14 @@ test('registration, execution and unmount follow the application lifecycle', asy
   } finally {
     unmount()
   }
+
   expect(webmcp.listTools()).not.toHaveTool('cart.add')
 })
 
 test('schema violations never mutate the cart', async ({ webmcp, expect }) => {
   const state: CartState = { quantities: {} }
   const unmount = await registerCartTool(webmcp.registrar, state)
+
   try {
     await expect(
       webmcp.callTool('cart.add', { sku: 'book', quantity: '2' }),
@@ -43,6 +47,7 @@ test.concurrent.for([1, 2, 3])(
   async (quantity, { webmcp, expect }) => {
     const state: CartState = { quantities: {} }
     const unmount = await registerCartTool(webmcp.registrar, state)
+
     try {
       expect(
         (await webmcp.callTool('cart.add', { sku: 'book', quantity })).value,

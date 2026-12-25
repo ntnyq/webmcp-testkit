@@ -63,10 +63,11 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint",
+    "lint:agent": "oxlint --format agent",
     "prepare": "husky",
     "prepublishOnly": "pnpm run release:check",
     "release": "run-s release:check release:version",
-    "release:check": "run-s format:check lint build typecheck test test:package",
+    "release:check": "run-s format:check build lint typecheck test test:package",
     "release:version": "bumpp",
     "test": "run-s test:vitest test:jest test:mocha",
     "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.mjs --runInBand",
@@ -79,22 +80,24 @@
     "ajv": "^8.20.0"
   },
   "devDependencies": {
-    "@jest/globals": "^30.5.1",
+    "@jest/globals": "^30.5.2",
+    "@ntnyq/linter-rules": "^0.1.0",
     "@ntnyq/tsconfig": "^3.1.0",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^26.4.1",
+    "@types/node": "^26.6.12",
     "bumpp": "^12.3.0",
-    "expect": "^30.5.1",
+    "expect": "^30.5.2",
     "husky": "^9.1.7",
-    "jest": "^30.5.1",
-    "mocha": "^12.0.0",
+    "jest": "^30.5.2",
+    "mocha": "^12.0.3",
     "nano-staged": "^1.0.2",
-    "npm-run-all2": "^9.0.3",
-    "oxfmt": "^0.66.0",
-    "oxlint": "^1.81.0",
-    "tsdown": "^0.23.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.0"
+    "npm-run-all2": "^9.1.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "tsdown": "^0.23.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@jest/globals": "^30.5.1",
@@ -127,5 +130,5 @@
   "engines": {
     "node": ">=22.18.0"
   },
-  "packageManager": "pnpm@12.3.4"
+  "packageManager": "pnpm@12.30.1"
 }

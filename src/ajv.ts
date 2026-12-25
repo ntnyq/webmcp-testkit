@@ -18,14 +18,18 @@ export function createAjvValidator(): SchemaValidator {
         removeAdditional: false,
         ownProperties: true,
       })
+
       if (schema['$async'] !== undefined) {
         throw new TypeError('$async is not supported')
       }
+
       const validate = ajv.compile(schema)
+
       return input => {
         if (validate(input)) {
           return []
         }
+
         return (validate.errors ?? []).map(issue => ({
           path: issue.instancePath,
           keyword: issue.keyword,

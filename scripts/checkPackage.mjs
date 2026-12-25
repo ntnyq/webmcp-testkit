@@ -20,14 +20,20 @@ const temporary = mkdtempSync(join(tmpdir(), 'webmcp-testkit-'))
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 try {
-  const [packed] = JSON.parse(
-    execFileSync(npm, ['pack', '--dry-run', '--json', '--ignore-scripts'], {
-      cwd: root,
-      encoding: 'utf8',
-    }),
+  const [packed] = /** @type {[{files: {path: string}[]}]} */ (
+    JSON.parse(
+      execFileSync(npm, ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+        cwd: root,
+        encoding: 'utf8',
+      }),
+    )
   )
-  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  const manifest =
+    /** @type {{name: string, exports: Record<string,string | Record<string,string>>}} */ (
+      JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+    )
   const files = new Set(packed.files.map(file => file.path))
+
   for (const entry of Object.values(manifest.exports)) {
     for (const path of typeof entry === 'string'
       ? [entry]
@@ -38,6 +44,7 @@ try {
       )
     }
   }
+
   assert.ok(files.has('README.md'))
   assert.ok(files.has('LICENSE'))
   assert.ok(
@@ -47,11 +54,14 @@ try {
   // Reproduce exactly the packed file list in an isolated consumer.
   const modules = join(temporary, 'node_modules')
   const packageRoot = join(modules, manifest.name)
+
   for (const path of files) {
     const destination = join(packageRoot, path)
+
     mkdirSync(dirname(destination), { recursive: true })
     cpSync(join(root, path), destination)
   }
+
   writeFileSync(
     join(temporary, 'package.json'),
     JSON.stringify({ private: true, type: 'module' }),
@@ -144,12 +154,17 @@ try {
       env: { ...process.env, NO_COLOR: '1' },
     },
   )
+
   assert.equal(
     lifecycle.status,
     1,
     `Expected teardown failure: ${lifecycle.stdout}\n${lifecycle.stderr}`,
   )
-  const report = JSON.parse(readFileSync(reportPath, 'utf8'))
+  const report =
+    /** @type {{testResults: {assertionResults: {failureMessages: string[]}[]}[], numFailedTests: number}} */ (
+      JSON.parse(readFileSync(reportPath, 'utf8'))
+    )
+
   assert.equal(report.numFailedTests, 1)
   assert.equal(
     readFileSync(join(temporary, 'lifecycle-cleaned'), 'utf8'),
@@ -160,6 +175,7 @@ try {
       suite.assertionResults.flatMap(result => result.failureMessages),
     )
     .join('\n')
+
   assert.match(messages, /still pending: leaked/u)
   assert.doesNotMatch(messages, /Fixture did not/u)
   console.log(

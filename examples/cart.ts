@@ -15,6 +15,7 @@ export async function registerCartTool(
   state: CartState,
 ): Promise<() => void> {
   const registration = new AbortController()
+
   await registrar.registerTool(
     {
       name: 'cart.add',
@@ -34,6 +35,7 @@ export async function registerCartTool(
       execute(input, { signal }) {
         signal.throwIfAborted()
         const { sku, quantity } = input
+
         // Keep validation at the application's external boundary as well.
         if (
           (sku !== 'book' && sku !== 'pen') ||
@@ -44,11 +46,19 @@ export async function registerCartTool(
         ) {
           throw new TypeError('Invalid cart input')
         }
-        state.quantities[sku] = (state.quantities[sku] ?? 0) + quantity
-        return { sku, quantity: state.quantities[sku] }
+
+        const { quantities } = state
+
+        quantities[sku] = (quantities[sku] ?? 0) + quantity
+
+        return {
+          sku,
+          quantity: quantities[sku],
+        }
       },
     },
     { signal: registration.signal },
   )
+
   return () => registration.abort()
 }

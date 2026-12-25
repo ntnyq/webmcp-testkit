@@ -13,7 +13,7 @@ Keep Ajv and test runner imports out of core. Each runner adapter must import on
 
 ## Build, Test, and Development Commands
 
-Use Node.js 22.18.0 or later and the pinned `pnpm@11.25.0`.
+Use Node.js 22.18.0 or later and the pinned `pnpm@12.30.1`.
 
 - `pnpm install --frozen-lockfile`: install dependencies reproducibly.
 - `pnpm build`: generate JavaScript and declarations with tsdown.
@@ -25,7 +25,7 @@ Use Node.js 22.18.0 or later and the pinned `pnpm@11.25.0`.
 - `pnpm lint`: run oxlint.
 - `pnpm release:check`: run the complete local validation pipeline without releasing.
 
-Tests import built package exports. Run `pnpm build` before standalone tests, package checks, or typechecking after source changes.
+Tests import built package exports. Run `pnpm build` before lint, standalone tests, package checks, or typechecking after source changes.
 
 ## Coding Style & Naming Conventions
 

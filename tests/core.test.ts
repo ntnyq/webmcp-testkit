@@ -76,6 +76,7 @@ test.for([{ count: '1' }, { count: 0 }, { count: 1, extra: true }, {}])(
   'invalid input never invokes the callback: %j',
   async (input, { webmcp, expect }) => {
     const execute = vi.fn<ToolDefinition['execute']>(() => 'should not run')
+
     await webmcp.registrar.registerTool(defineEchoTool(execute))
     await expect(webmcp.callTool('echo', input)).rejects.toMatchObject({
       code: 'INVALID_INPUT',
@@ -89,13 +90,16 @@ test('registration metadata and discovery results are defensive copies', async (
   expect,
 }) => {
   const tool = defineEchoTool()
+
   await webmcp.registrar.registerTool(tool)
   tool.description = 'mutated'
   tool.inputSchema = { type: 'string' }
   const [first] = webmcp.listTools()
+
   if (!first) {
     throw new Error('Missing registration')
   }
+
   first.description = 'also mutated'
   expect(webmcp.listTools()[0]?.description).toBe('Echo a positive integer')
   expect((await webmcp.callTool('echo', { count: 1 })).value).toEqual({
@@ -109,11 +113,13 @@ test('handler mutation cannot affect input supplied by the caller', async ({
 }) => {
   await webmcp.registrar.registerTool(
     defineEchoTool(input => {
-      input['count'] = 7
+      Object.assign(input, { count: 7 })
+
       return input
     }),
   )
   const input = { count: 1 }
+
   expect((await webmcp.callTool('echo', input)).value).toEqual({ count: 7 })
   expect(input).toEqual({ count: 1 })
 })
@@ -134,6 +140,7 @@ test('callback failures preserve their original cause', async ({
   expect,
 }) => {
   const cause = new Error('Database unavailable')
+
   await webmcp.registrar.registerTool(
     defineEchoTool(() => {
       throw cause
@@ -160,7 +167,10 @@ test('a business error object remains a successful callback result', async ({
   expect,
 }) => {
   await webmcp.registrar.registerTool(
-    defineEchoTool(() => ({ isError: true, message: 'Out of stock' })),
+    defineEchoTool(() => ({
+      isError: true,
+      message: 'Out of stock',
+    })),
   )
   expect((await webmcp.callTool('echo', { count: 1 })).value).toEqual({
     isError: true,
@@ -171,6 +181,7 @@ test('a business error object remains a successful callback result', async ({
 
 test('pre-aborted registration is absent', async ({ webmcp, expect }) => {
   const controller = new AbortController()
+
   controller.abort('cancelled')
   await expect(
     webmcp.registrar.registerTool(defineEchoTool(), {
@@ -185,8 +196,10 @@ test('pre-aborted call never starts the handler', async ({
   expect,
 }) => {
   const execute = vi.fn<ToolDefinition['execute']>(() => 'no')
+
   await webmcp.registrar.registerTool(defineEchoTool(execute))
   const controller = new AbortController()
+
   controller.abort()
   await expect(
     webmcp.callTool('echo', { count: 1 }, { signal: controller.signal }),
@@ -201,14 +214,17 @@ test('unregister does not cancel in-flight execution or remove a replacement', a
   const registration = new AbortController()
   const result = createDeferred<string>()
   let receivedSignal: AbortSignal | undefined
+
   await webmcp.registrar.registerTool(
     defineEchoTool((_input, { signal }) => {
       receivedSignal = signal
+
       return result.promise
     }),
     { signal: registration.signal },
   )
   const pending = webmcp.callTool('echo', { count: 1 })
+
   await Promise.resolve()
   registration.abort()
   expect(webmcp.listTools()).toEqual([])
@@ -227,9 +243,11 @@ test('cancellation settles the call and ignores late callback failure', async ({
   const result = createDeferred<string>()
   const controller = new AbortController()
   let receivedSignal: AbortSignal | undefined
+
   await webmcp.registrar.registerTool(
     defineEchoTool((_input, { signal }) => {
       receivedSignal = signal
+
       return result.promise
     }),
   )
@@ -239,6 +257,7 @@ test('cancellation settles the call and ignores late callback failure', async ({
     { signal: controller.signal },
   )
   const assertion = expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
+
   await Promise.resolve()
   controller.abort('user cancellation')
   await assertion
@@ -253,6 +272,7 @@ test('fake timers advance the testkit timeout and release its timer', async ({
   expect,
 }) => {
   vi.useFakeTimers()
+
   try {
     await webmcp.registrar.registerTool(
       defineEchoTool(() => Promise.withResolvers().promise),
@@ -261,6 +281,7 @@ test('fake timers advance the testkit timeout and release its timer', async ({
     const assertion = expect(pending).rejects.toMatchObject({
       code: 'TIMED_OUT',
     })
+
     await vi.advanceTimersByTimeAsync(20)
     await assertion
     expect(vi.getTimerCount()).toBe(0)
@@ -279,6 +300,7 @@ test('dispose is idempotent, cancels pending calls and closes registration', asy
   )
   const pending = webmcp.callTool('echo', { count: 1 })
   const assertion = expect(pending).rejects.toMatchObject({ code: 'DISPOSED' })
+
   expect(() => webmcp.assertIdle()).toThrow(/still pending/u)
   webmcp.dispose()
   webmcp.dispose()

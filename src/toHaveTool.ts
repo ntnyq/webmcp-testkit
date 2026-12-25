@@ -9,17 +9,29 @@ export function toHaveTool(
   received: unknown,
   name: string,
 ) {
-  if (
-    !Array.isArray(received) ||
-    received.some(tool => !tool || typeof tool.name !== 'string')
-  ) {
+  if (!Array.isArray(received)) {
     throw new TypeError('toHaveTool expects metadata from webmcp.listTools()')
   }
-  const names = received.map(tool => tool.name)
+
+  const names = received.map((tool: unknown) => {
+    if (
+      typeof tool !== 'object' ||
+      tool === null ||
+      !('name' in tool) ||
+      typeof tool.name !== 'string'
+    ) {
+      throw new TypeError('toHaveTool expects metadata from webmcp.listTools()')
+    }
+
+    return tool.name
+  })
+  const negation = this.isNot === true ? 'not ' : ''
+
   return {
     pass: names.includes(name),
-    message: () =>
-      `Expected tools ${this.isNot ? 'not ' : ''}to include ${name}; discovered: ${names.join(', ') || '(none)'}`,
+    message() {
+      return `Expected tools ${negation}to include ${name}; discovered: ${names.join(', ') || '(none)'}`
+    },
     actual: names,
     expected: name,
   }

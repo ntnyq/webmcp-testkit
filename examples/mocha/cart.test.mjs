@@ -7,6 +7,7 @@ const getWebMcp = setupWebMcp()
 it('adds a product to the cart', async () => {
   const webmcp = getWebMcp()
   const cart = []
+
   await webmcp.registrar.registerTool({
     name: 'cart.add',
     description: 'Add a product to the cart',
@@ -17,7 +18,10 @@ it('adds a product to the cart', async () => {
     },
     execute(input) {
       cart.push(input['sku'])
-      return { count: cart.length }
+
+      return {
+        count: cart.length,
+      }
     },
   })
   assert.deepEqual((await webmcp.callTool('cart.add', { sku: 'book' })).value, {

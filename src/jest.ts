@@ -15,12 +15,13 @@ export function setupWebMcp(
   options: WebMcpSetupOptions = {},
 ): () => WebMcpTestkit {
   const lifecycle = createWebMcpLifecycle(options)
+
   beforeEach(lifecycle.beforeEach)
   afterEach(lifecycle.afterEach)
+
   return lifecycle.getWebMcp
 }
 
-// oxlint-disable-next-line typescript/consistent-type-definitions -- Matcher maps must satisfy Jest's record type.
 export type WebMcpMatchers = {
   toHaveTool: MatcherFunction<[name: string]>
 }

@@ -12,41 +12,50 @@ export function createWebMcpLifecycle(options: WebMcpSetupOptions) {
   const { validator, timeoutMs } = options
   let activeKit: WebMcpTestkit | undefined
 
+  function beforeEach() {
+    if (activeKit) {
+      throw new WebMcpTestkitError(
+        'OVERLAPPING_TESTS',
+        'WebMCP hooks require sequential tests within this suite',
+      )
+    }
+
+    activeKit = createWebMcpTestkit({
+      validator: validator ?? createAjvValidator(),
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    })
+  }
+
+  function afterEach() {
+    const webmcp = activeKit
+
+    activeKit = undefined
+
+    if (!webmcp) {
+      return
+    }
+
+    try {
+      webmcp.assertIdle()
+    } finally {
+      webmcp.dispose()
+    }
+  }
+
+  function getWebMcp(): WebMcpTestkit {
+    if (!activeKit) {
+      throw new WebMcpTestkitError(
+        'NO_ACTIVE_TEST',
+        'Get the WebMCP kit inside a test or per-test hook after setupWebMcp(); concurrent tests are not supported by these hooks',
+      )
+    }
+
+    return activeKit
+  }
+
   return {
-    beforeEach(): void {
-      if (activeKit) {
-        throw new WebMcpTestkitError(
-          'OVERLAPPING_TESTS',
-          'WebMCP hooks require sequential tests within this suite',
-        )
-      }
-      activeKit = createWebMcpTestkit({
-        validator: validator ?? createAjvValidator(),
-        ...(timeoutMs === undefined ? {} : { timeoutMs }),
-      })
-    },
-
-    afterEach(): void {
-      const webmcp = activeKit
-      activeKit = undefined
-      if (!webmcp) {
-        return
-      }
-      try {
-        webmcp.assertIdle()
-      } finally {
-        webmcp.dispose()
-      }
-    },
-
-    getWebMcp(): WebMcpTestkit {
-      if (!activeKit) {
-        throw new WebMcpTestkitError(
-          'NO_ACTIVE_TEST',
-          'Get the WebMCP kit inside a test or per-test hook after setupWebMcp(); concurrent tests are not supported by these hooks',
-        )
-      }
-      return activeKit
-    },
+    beforeEach,
+    afterEach,
+    getWebMcp,
   }
 }

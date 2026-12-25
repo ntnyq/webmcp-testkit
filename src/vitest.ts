@@ -24,21 +24,26 @@ export function createWebMcpTest(
   options: VitestWebMcpOptions = {},
 ): TestAPI<WebMcpFixtures> {
   const { validator, timeoutMs } = options
+
   return baseTest.extend<WebMcpFixtures>({
-    webmcp: async ({ signal }, use) => {
+    async webmcp({ signal }, use) {
       const webmcp = createWebMcpTestkit({
         validator: validator ?? createAjvValidator(),
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
       })
       const onAbort = () => webmcp.dispose()
+
       signal.addEventListener('abort', onAbort, { once: true })
+
       if (signal.aborted) {
         onAbort()
       }
+
       try {
         await use(webmcp)
       } finally {
         signal.removeEventListener('abort', onAbort)
+
         try {
           webmcp.assertIdle()
         } finally {
@@ -54,7 +59,6 @@ export function createWebMcpTest(
  */
 export const test: TestAPI<WebMcpFixtures> = createWebMcpTest()
 
-// oxlint-disable-next-line typescript/consistent-type-definitions -- A type alias satisfies Vitest's matcher record without a catch-all index signature.
 export type WebMcpMatchers = {
   toHaveTool: (
     this: MatcherState,

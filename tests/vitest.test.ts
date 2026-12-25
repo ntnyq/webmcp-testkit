@@ -31,6 +31,7 @@ test('matchers inspect metadata without executing tools', async ({
   expect,
 }) => {
   const execute = vi.fn<() => null>(() => null)
+
   await webmcp.registrar.registerTool({
     name: 'exists',
     description: 'Only discovered',
@@ -60,6 +61,7 @@ configuredTest(
     >()
     expectTypeOf<ToolCallResult['value']>().toBeUnknown()
     vi.useFakeTimers()
+
     try {
       await webmcp.registrar.registerTool({
         name: 'wait',
@@ -69,6 +71,7 @@ configuredTest(
       const assertion = expect(webmcp.callTool('wait')).rejects.toMatchObject({
         code: 'TIMED_OUT',
       })
+
       await vi.advanceTimersByTimeAsync(25)
       await assertion
       expect(vi.getTimerCount()).toBe(0)

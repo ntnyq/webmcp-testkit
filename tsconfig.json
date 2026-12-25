@@ -1,13 +1,21 @@
 {
   "extends": "@ntnyq/tsconfig/strict.json",
   "compilerOptions": {
+    "allowJs": true,
+    "noEmit": true,
     "target": "ESNext",
     "lib": ["DOM", "ES2024"],
     "module": "ESNext",
     "types": ["node"],
-    "esModuleInterop": true,
     "skipLibCheck": true
   },
-  "include": ["src", "tests", "examples", "*.config.ts"],
+  "include": [
+    "src",
+    "tests",
+    "examples",
+    "scripts",
+    "*.config.ts",
+    "*.config.mjs"
+  ],
   "exclude": ["dist", "node_modules", "tests/fixtures"]
 }

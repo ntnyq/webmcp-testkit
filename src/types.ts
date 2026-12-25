@@ -1,9 +1,15 @@
+/**
+ * Optional hints describing tool behavior.
+ */
 export interface ToolAnnotations {
   readOnlyHint?: boolean
   untrustedContentHint?: boolean
   consequentialHint?: boolean
 }
 
+/**
+ * Discoverable tool data without the execution callback.
+ */
 export interface ToolMetadata {
   name: string
   description: string
@@ -19,9 +25,12 @@ export interface ToolDefinition extends ToolMetadata {
   execute: (
     input: Record<string, unknown>,
     options: { signal: AbortSignal },
-  ) => unknown | Promise<unknown>
+  ) => unknown
 }
 
+/**
+ * Controls the lifetime of a tool registration.
+ */
 export interface RegisterToolOptions {
   /**
    * Aborting removes this registration; calls already started continue.
@@ -29,6 +38,9 @@ export interface RegisterToolOptions {
   signal?: AbortSignal
 }
 
+/**
+ * Registration API exposed to application code.
+ */
 export interface RegistrarPort {
   registerTool: (
     tool: ToolDefinition,
@@ -36,6 +48,9 @@ export interface RegistrarPort {
   ) => Promise<void>
 }
 
+/**
+ * One schema violation reported for a tool input.
+ */
 export interface ValidationIssue {
   /**
    * JSON Pointer locating the invalid input, or an empty string for its root.
@@ -45,6 +60,9 @@ export interface ValidationIssue {
   message: string
 }
 
+/**
+ * Compiles JSON schemas into synchronous input validators.
+ */
 export interface SchemaValidator {
   /**
    * Compiles synchronously. Throw for unsupported schemas; the returned function
@@ -55,6 +73,9 @@ export interface SchemaValidator {
   ) => (input: unknown) => readonly ValidationIssue[]
 }
 
+/**
+ * Stable identifiers for testkit failures.
+ */
 export type TestkitErrorCode =
   | 'INVALID_TOOL'
   | 'DUPLICATE_TOOL'
@@ -71,6 +92,9 @@ export type TestkitErrorCode =
   | 'NO_ACTIVE_TEST'
   | 'OVERLAPPING_TESTS'
 
+/**
+ * Cancellation and timeout settings for one invocation.
+ */
 export interface CallToolOptions {
   /**
    * Cancels this call and aborts the signal passed to its execute callback.
@@ -90,6 +114,9 @@ export interface ToolCallResult {
   value: unknown
 }
 
+/**
+ * Diagnostic snapshot of a call in invocation order.
+ */
 export interface ToolCallRecord {
   id: number
   toolName: string
@@ -97,6 +124,9 @@ export interface ToolCallRecord {
   errorCode?: TestkitErrorCode
 }
 
+/**
+ * Validation and timeout settings for an isolated testkit.
+ */
 export interface WebMcpTestkitOptions {
   /**
    * Required explicitly so core callers cannot accidentally skip validation.
@@ -113,6 +143,9 @@ export interface WebMcpTestkitOptions {
  */
 export type WebMcpSetupOptions = Partial<WebMcpTestkitOptions>
 
+/**
+ * Isolated tool registry, executor and call history.
+ */
 export interface WebMcpTestkit {
   registrar: RegistrarPort
   /**

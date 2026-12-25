@@ -12,6 +12,7 @@ expect.extend(webMcpMatchers)
 
 describe('Jest integration', () => {
   const getWebMcp = setupWebMcp({ timeoutMs: 25 })
+  /** @type {ReturnType<typeof getWebMcp>[]} */
   const instances = []
 
   beforeEach(() => {
@@ -21,6 +22,7 @@ describe('Jest integration', () => {
   afterAll(() => {
     expect(new Set(instances).size).toBe(instances.length)
     expect(() => getWebMcp()).toThrow(/inside a test/u)
+
     for (const webmcp of instances) {
       expect(webmcp.listTools()).toEqual([])
       webmcp.assertIdle()
@@ -31,6 +33,7 @@ describe('Jest integration', () => {
     'registers the same name in a fresh test: %i',
     async count => {
       const webmcp = getWebMcp()
+
       expect(webmcp.listTools()).toEqual([])
       expect(webmcp.getCalls()).toEqual([])
       await webmcp.registrar.registerTool({
@@ -58,6 +61,7 @@ describe('Jest integration', () => {
   test('matcher supports negation, asymmetric usage and useful diagnostics', async () => {
     const execute = jest.fn(() => null)
     const webmcp = getWebMcp()
+
     await webmcp.registrar.registerTool({
       name: 'discovered',
       description: 'Discovery only',
@@ -75,8 +79,10 @@ describe('Jest integration', () => {
 
   test('configured call timeout follows Jest fake timers', async () => {
     jest.useFakeTimers()
+
     try {
       const webmcp = getWebMcp()
+
       await webmcp.registrar.registerTool({
         name: 'slow',
         description: 'Never completes',
@@ -85,6 +91,7 @@ describe('Jest integration', () => {
       const assertion = expect(webmcp.callTool('slow')).rejects.toMatchObject({
         code: 'TIMED_OUT',
       })
+
       await jest.advanceTimersByTimeAsync(25)
       await assertion
       expect(jest.getTimerCount()).toBe(0)
@@ -96,6 +103,7 @@ describe('Jest integration', () => {
   test('registration cancellation removes tools', async () => {
     const webmcp = getWebMcp()
     const registration = new AbortController()
+
     await webmcp.registrar.registerTool(
       { name: 'owned', description: 'Owned registration', execute: () => null },
       { signal: registration.signal },
@@ -106,6 +114,7 @@ describe('Jest integration', () => {
 
   describe('nested setup owns another kit', () => {
     const getNestedWebMcp = setupWebMcp()
+
     test('does not replace the parent suite kit', async () => {
       expect(getNestedWebMcp()).not.toBe(getWebMcp())
       await Promise.all(
@@ -128,8 +137,10 @@ describe('custom validation', () => {
       compile: () => () => [{ path: '', keyword: 'custom', message: 'Denied' }],
     },
   })
+
   test('uses a supplied validator', async () => {
     const webmcp = getWebMcp()
+
     await webmcp.registrar.registerTool({
       name: 'denied',
       description: 'Custom validation',
