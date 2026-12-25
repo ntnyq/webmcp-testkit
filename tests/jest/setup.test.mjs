@@ -55,6 +55,12 @@ describe('Jest integration', () => {
       await expect(
         webmcp.callTool('echo', { count: '1' }),
       ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      expect(webmcp).toHaveCalledToolTimes('echo', 2)
+      expect(webmcp).toHaveFailedToolCall('echo', 'INVALID_INPUT')
+      expect({ webmcp }).toEqual({
+        webmcp: expect.toHaveSucceededToolCall('echo'),
+      })
+      expect(webmcp).toBeIdle()
     },
   )
 

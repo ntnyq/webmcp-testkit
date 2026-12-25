@@ -19,12 +19,19 @@ export async function verifyOptions(webmcp: WebMcpTestkit) {
 
 export async function verifyIsolation(webmcp: WebMcpTestkit, id: number) {
   assert.deepEqual(webmcp.getCalls(), [])
+  const source = webmcp.createToolSource()
+  const discovery = webmcp.waitForTool('identity')
+
   await webmcp.registrar.registerTool({
     name: 'identity',
     description: 'Return a test-specific value',
     execute: () => id,
   })
   await delay(10)
-  assert.equal((await webmcp.callTool('identity')).value, id)
+  assert.deepEqual(
+    source.tools.map(tool => tool.name),
+    ['identity'],
+  )
+  assert.equal(await (await discovery).execute(), id)
   assert.equal(webmcp.getCalls().length, 1)
 }

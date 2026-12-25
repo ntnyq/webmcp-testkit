@@ -288,7 +288,7 @@ test('success removes cancellation listeners and timers', async ({
 
   try {
     const controller = new AbortController()
-    const remove = vi.spyOn(controller.signal, 'removeEventListener')
+    const remove = vi.spyOn(AbortSignal.prototype, 'removeEventListener')
 
     await webmcp.registrar.registerTool(createTool())
     await webmcp.callTool('echo', {}, { signal: controller.signal })
@@ -458,7 +458,7 @@ test('cleanup failures release pending calls and preserve the original error', a
   const { signal } = new AbortController()
   const cleanupError = new Error('cleanup failed')
   const remove = vi
-    .spyOn(signal, 'removeEventListener')
+    .spyOn(AbortSignal.prototype, 'removeEventListener')
     .mockImplementation(() => {
       throw cleanupError
     })
@@ -495,4 +495,71 @@ test('rejects asynchronous compilers without leaving an unhandled rejection', as
   } finally {
     kit.dispose()
   }
+})
+
+test('disposes every registration and pending call when listener removal throws', async ({
+  webmcp,
+  expect,
+}) => {
+  const controller = new AbortController()
+
+  await webmcp.registrar.registerTool(
+    createTool(() => new Promise(() => {})),
+    { signal: controller.signal },
+  )
+  await webmcp.registrar.registerTool({ ...createTool(), name: 'other' })
+  const pending = expect(webmcp.callTool('echo')).rejects.toMatchObject({
+    code: 'DISPOSED',
+  })
+  const remove = vi
+    .spyOn(AbortSignal.prototype, 'removeEventListener')
+    .mockImplementationOnce(() => {
+      throw new Error('cleanup failed')
+    })
+
+  try {
+    webmcp.dispose()
+    expect(remove).toHaveBeenCalled()
+    expect(webmcp.listTools()).toEqual([])
+    await pending
+    webmcp.assertIdle()
+  } finally {
+    remove.mockRestore()
+  }
+})
+
+test('isolates registration, calls, waits and discovery from stopped abort events', async ({
+  webmcp,
+  expect,
+}) => {
+  const controller = new AbortController()
+  const { signal } = controller
+
+  signal.addEventListener('abort', event => event.stopImmediatePropagation())
+  await webmcp.registrar.registerTool(
+    createTool(() => new Promise(() => {})),
+    { signal },
+  )
+  const source = webmcp.createToolSource({ signal })
+
+  await Promise.resolve()
+  expect(source.tools).toHaveLength(1)
+  const call = webmcp.callTool('echo', {}, { signal })
+  const wait = webmcp.waitForTool('other', { signal })
+
+  await Promise.resolve()
+  controller.abort('cancelled')
+  expect(webmcp.listTools()).toEqual([])
+  expect(source.tools).toEqual([])
+
+  for (const result of [call, wait]) {
+    await expect(result).rejects.toMatchObject({
+      code: 'ABORTED',
+      cause: 'cancelled',
+    })
+  }
+
+  await expect(webmcp.callTool('echo')).rejects.toMatchObject({
+    code: 'TOOL_NOT_FOUND',
+  })
 })

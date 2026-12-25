@@ -7,6 +7,10 @@ expect.extend(webMcpMatchers)
 for (const id of [1, 2]) {
   test.concurrent(`isolated registry ${id}`, async ({ webmcp }) => {
     await verifyIsolation(webmcp, id)
+    expect(webmcp).toHaveTool('identity')
+    expect(webmcp).toHaveCalledToolTimes('identity', 1)
+    expect(webmcp).toHaveSucceededToolCall('identity')
+    expect(webmcp).toBeIdle()
     expect(webmcp.listTools()).toHaveTool('identity')
     expect(webmcp.listTools()).not.toHaveTool('missing')
     expect(() => expect(webmcp.listTools()).toHaveTool('missing')).toThrow(

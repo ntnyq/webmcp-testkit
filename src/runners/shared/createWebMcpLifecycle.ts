@@ -4,13 +4,17 @@ import { createRunnerTestkit } from './createRunnerTestkit.js'
 
 /**
  * Owns one suite's sequential per-test kit, including runner timeout cleanup.
- * @param options - Default validation and timeout settings captured at setup.
+ * @param options - Default validation, history and timeout settings captured at setup.
  * @returns Hook callbacks and an accessor valid only while a test is active.
  */
 export function createWebMcpLifecycle(options: WebMcpSetupOptions) {
-  const { validator, timeoutMs } = options
+  const defaults = { ...options }
   let activeKit: WebMcpTestkit | undefined
 
+  /**
+   * Allocates one kit for the next sequential test.
+   * @throws WebMcpTestkitError for overlapping tests or invalid kit options.
+   */
   function beforeEach() {
     if (activeKit) {
       throw new WebMcpTestkitError(
@@ -19,9 +23,13 @@ export function createWebMcpLifecycle(options: WebMcpSetupOptions) {
       )
     }
 
-    activeKit = createRunnerTestkit(validator, timeoutMs)
+    activeKit = createRunnerTestkit(defaults)
   }
 
+  /**
+   * Releases the active kit even when the idle check fails.
+   * @throws WebMcpTestkitError with PENDING_CALLS for unfinished invocations.
+   */
   function afterEach() {
     const webmcp = activeKit
 
@@ -38,6 +46,11 @@ export function createWebMcpLifecycle(options: WebMcpSetupOptions) {
     }
   }
 
+  /**
+   * Reads the kit for the current hook or test.
+   * @returns The active kit for this suite.
+   * @throws WebMcpTestkitError with NO_ACTIVE_TEST outside the test lifetime.
+   */
   function getWebMcp(): WebMcpTestkit {
     if (!activeKit) {
       throw new WebMcpTestkitError(

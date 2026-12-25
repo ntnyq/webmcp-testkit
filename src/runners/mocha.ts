@@ -6,8 +6,24 @@ export type { WebMcpSetupOptions } from '../core/types.js'
 
 /**
  * Registers per-test Mocha hooks in the current suite without choosing an assertion library.
- * @param options - Overrides for the validator and default call timeout.
+ * @param options - Validation, history and default timeout settings.
  * @returns An accessor to call inside a test or a later beforeEach hook.
+ *
+ * @example
+ *
+ * ```typescript
+ * import assert from 'node:assert/strict'
+ * import { describe, it } from 'mocha'
+ * import { setupWebMcp } from 'webmcp-testkit/mocha'
+ *
+ * describe('tools', () => {
+ *   const getWebMcp = setupWebMcp()
+ *
+ *   it('starts empty', () => {
+ *     assert.deepEqual(getWebMcp().listTools(), [])
+ *   })
+ * })
+ * ```
  */
 export function setupWebMcp(
   options: WebMcpSetupOptions = {},

@@ -38,11 +38,11 @@ export async function registerCartTool(
 
         // Keep validation at the application's external boundary as well.
         if (
-          (sku !== 'book' && sku !== 'pen') ||
-          typeof quantity !== 'number' ||
-          !Number.isInteger(quantity) ||
-          quantity < 1 ||
-          quantity > 10
+          (sku !== 'book' && sku !== 'pen')
+          || typeof quantity !== 'number'
+          || !Number.isInteger(quantity)
+          || quantity < 1
+          || quantity > 10
         ) {
           throw new TypeError('Invalid cart input')
         }
