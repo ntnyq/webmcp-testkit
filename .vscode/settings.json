@@ -18,6 +18,7 @@
     "oxfmt",
     "oxlint",
     "pnpm",
+    "rstest",
     "tsdown",
     "tsgo",
     "tsgolint",
