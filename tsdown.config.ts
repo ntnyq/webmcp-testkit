@@ -3,13 +3,13 @@ import { defineConfig } from 'tsdown'
 export default defineConfig({
   clean: true,
   dts: true,
-  entry: [
-    'src/index.ts',
-    'src/ajv.ts',
-    'src/vitest.ts',
-    'src/jest.ts',
-    'src/mocha.ts',
-  ],
+  entry: {
+    ajv: 'src/validators/ajv.ts',
+    index: 'src/index.ts',
+    jest: 'src/runners/jest.ts',
+    mocha: 'src/runners/mocha.ts',
+    vitest: 'src/runners/vitest.ts',
+  },
   platform: 'neutral',
   target: 'es2024',
 })

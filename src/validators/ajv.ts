@@ -1,5 +1,5 @@
 import { Ajv2020 } from 'ajv/dist/2020.js'
-import type { SchemaValidator } from './types.js'
+import type { SchemaValidator } from '../core/types.js'
 
 /**
  * Strict JSON Schema 2020-12 validation without input coercion or mutation.

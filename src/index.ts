@@ -1,5 +1,5 @@
-export { createWebMcpTestkit } from './createWebMcpTestkit.js'
-export { WebMcpTestkitError } from './errors.js'
+export { createWebMcpTestkit } from './core/createWebMcpTestkit.js'
+export { WebMcpTestkitError } from './core/errors.js'
 export type {
   CallToolOptions,
   RegistrarPort,
@@ -15,4 +15,4 @@ export type {
   WebMcpTestkit,
   WebMcpTestkitOptions,
   WebMcpSetupOptions,
-} from './types.js'
+} from './core/types.js'

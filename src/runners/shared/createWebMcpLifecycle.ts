@@ -1,7 +1,6 @@
-import { createAjvValidator } from './ajv.js'
-import { createWebMcpTestkit } from './createWebMcpTestkit.js'
-import { WebMcpTestkitError } from './errors.js'
-import type { WebMcpSetupOptions, WebMcpTestkit } from './types.js'
+import { WebMcpTestkitError } from '../../core/errors.js'
+import type { WebMcpSetupOptions, WebMcpTestkit } from '../../core/types.js'
+import { createRunnerTestkit } from './createRunnerTestkit.js'
 
 /**
  * Owns one suite's sequential per-test kit, including runner timeout cleanup.
@@ -20,10 +19,7 @@ export function createWebMcpLifecycle(options: WebMcpSetupOptions) {
       )
     }
 
-    activeKit = createWebMcpTestkit({
-      validator: validator ?? createAjvValidator(),
-      ...(timeoutMs === undefined ? {} : { timeoutMs }),
-    })
+    activeKit = createRunnerTestkit(validator, timeoutMs)
   }
 
   function afterEach() {

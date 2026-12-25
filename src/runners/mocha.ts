@@ -1,8 +1,8 @@
 import { afterEach, beforeEach } from 'mocha'
-import { createWebMcpLifecycle } from './createWebMcpLifecycle.js'
-import type { WebMcpSetupOptions, WebMcpTestkit } from './types.js'
+import type { WebMcpSetupOptions, WebMcpTestkit } from '../core/types.js'
+import { createWebMcpLifecycle } from './shared/createWebMcpLifecycle.js'
 
-export type { WebMcpSetupOptions } from './types.js'
+export type { WebMcpSetupOptions } from '../core/types.js'
 
 /**
  * Registers per-test Mocha hooks in the current suite without choosing an assertion library.

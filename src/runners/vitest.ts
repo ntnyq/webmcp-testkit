@@ -1,17 +1,11 @@
 import { test as baseTest } from 'vitest'
 import type { MatcherState, SyncMatcherResult, TestAPI } from 'vitest'
-import { createAjvValidator } from './ajv.js'
-import { createWebMcpTestkit } from './createWebMcpTestkit.js'
-import { toHaveTool } from './toHaveTool.js'
-import type {
-  ToolMetadata,
-  WebMcpTestkit,
-  WebMcpTestkitOptions,
-} from './types.js'
+import type { ToolMetadata, WebMcpTestkitOptions } from '../core/types.js'
+import { toHaveTool } from '../matchers/toHaveTool.js'
+import { createWebMcpFixture } from './shared/createWebMcpFixture.js'
+import type { WebMcpFixtures } from './shared/createWebMcpFixture.js'
 
-export interface WebMcpFixtures {
-  webmcp: WebMcpTestkit
-}
+export type { WebMcpFixtures } from './shared/createWebMcpFixture.js'
 
 export type VitestWebMcpOptions = Partial<WebMcpTestkitOptions>
 
@@ -23,34 +17,8 @@ export type VitestWebMcpOptions = Partial<WebMcpTestkitOptions>
 export function createWebMcpTest(
   options: VitestWebMcpOptions = {},
 ): TestAPI<WebMcpFixtures> {
-  const { validator, timeoutMs } = options
-
   return baseTest.extend<WebMcpFixtures>({
-    async webmcp({ signal }, use) {
-      const webmcp = createWebMcpTestkit({
-        validator: validator ?? createAjvValidator(),
-        ...(timeoutMs === undefined ? {} : { timeoutMs }),
-      })
-      const onAbort = () => webmcp.dispose()
-
-      signal.addEventListener('abort', onAbort, { once: true })
-
-      if (signal.aborted) {
-        onAbort()
-      }
-
-      try {
-        await use(webmcp)
-      } finally {
-        signal.removeEventListener('abort', onAbort)
-
-        try {
-          webmcp.assertIdle()
-        } finally {
-          webmcp.dispose()
-        }
-      }
-    },
+    webmcp: createWebMcpFixture(options),
   })
 }
 
