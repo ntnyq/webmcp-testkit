@@ -13,7 +13,9 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkEntryImports } from './checkEntryImports.mjs'
 import { checkHookRunners } from './checkHookRunners.mjs'
+import { checkScopedRunners } from './checkScopedRunners.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const temporary = mkdtempSync(join(tmpdir(), 'webmcp-testkit-'))
@@ -62,6 +64,7 @@ try {
     cpSync(join(root, path), destination)
   }
 
+  checkEntryImports(packageRoot, manifest.exports)
   writeFileSync(
     join(temporary, 'package.json'),
     JSON.stringify({ private: true, type: 'module' }),
@@ -89,6 +92,7 @@ try {
     stdio: 'pipe',
   })
 
+  checkScopedRunners(root, temporary)
   symlinkSync(
     realpathSync(join(root, 'node_modules/vitest')),
     join(modules, 'vitest'),
