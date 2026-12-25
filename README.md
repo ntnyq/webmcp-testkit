@@ -241,12 +241,12 @@ Errors are `WebMcpTestkitError` instances with a `code`, preserved `cause`, and 
 
 | Code                                   | Meaning                                                                         |
 | -------------------------------------- | ------------------------------------------------------------------------------- |
-| `INVALID_OPTIONS`                      | Missing core validator or invalid timeout.                                      |
+| `INVALID_OPTIONS`                      | Missing core validator, invalid timeout, signal, or unreadable call options.    |
 | `INVALID_TOOL` / `DUPLICATE_TOOL`      | Invalid metadata or an occupied name.                                           |
 | `INVALID_SCHEMA`                       | Invalid, unserializable, or unsupported schema.                                 |
 | `TOOL_NOT_FOUND`                       | The requested name is not registered.                                           |
 | `INVALID_INPUT`                        | Input is not an object or violates its schema.                                  |
-| `EXECUTION_FAILED`                     | Callback or custom validation execution threw.                                  |
+| `EXECUTION_FAILED`                     | Callback or validator failed, or validation returned a non-array value.         |
 | `SERIALIZATION_ERROR`                  | Input or output could not cross the JSON boundary.                              |
 | `ABORTED` / `TIMED_OUT`                | Invocation cancellation or timeout. `ABORTED` also covers aborted registration. |
 | `DISPOSED`                             | The kit was closed or disposed during execution.                                |
@@ -267,7 +267,7 @@ try {
 }
 ```
 
-The core requires an explicit `SchemaValidator`. Its `compile(schema)` method synchronously returns a function that validates without mutating input and returns an empty issue array on success. It must throw for unsupported schemas. This is the extension boundary for validation libraries; future test runner adapters can manage the same core lifecycle without changing application registration code.
+The core requires an explicit `SchemaValidator`. Its `compile(schema)` method synchronously returns a function that validates without mutating input and returns an empty issue array on success. It must throw for unsupported schemas. A validator that returns a Promise or another non-array value fails the call with `EXECUTION_FAILED` before the callback runs. This is the extension boundary for validation libraries; future test runner adapters can manage the same core lifecycle without changing application registration code.
 
 ## Scope and development
 

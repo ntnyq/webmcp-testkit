@@ -36,6 +36,6 @@ declare module 'expect' {
     toHaveTool: (name: string) => R
   }
   interface AsymmetricMatchers {
-    toHaveTool: (name: string) => void
+    toHaveTool: (name: string) => ReturnType<AsymmetricMatchers['anything']>
   }
 }

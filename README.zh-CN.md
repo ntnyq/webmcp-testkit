@@ -213,7 +213,7 @@ try {
 }
 ```
 
-核心入口不导入任何测试运行器或 Ajv，必须显式传入 `SchemaValidator`。Vitest、Jest 和 Mocha 共用同一个核心，业务注册接口不需要变化。
+核心入口不导入任何测试运行器或 Ajv，必须显式传入 `SchemaValidator`。校验函数必须同步返回问题数组，校验通过时返回空数组。返回 Promise 或其他非数组值会导致调用以 `EXECUTION_FAILED` 失败，工具回调不会执行。传入无效的 `signal` 或读取调用选项失败时会返回 `INVALID_OPTIONS`。Vitest、Jest 和 Mocha共用同一个核心，业务注册接口不需要变化。
 
 当前范围是内存工具测试，不包括原生浏览器 WebMCP、全局安装器、声明式表单。设计沿用[固定 WebMCP 草案版本](https://github.com/webmachinelearning/webmcp/blob/50c4b7fd6c4402731271649bc544b662b061ed44/index.bs)；这里的便利 API 与校验策略属于 testkit 契约，不代表浏览器标准符合性。详见[架构与后续计划](./docs/architecture.md)。
 

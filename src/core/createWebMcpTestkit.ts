@@ -2,6 +2,7 @@ import { createToolRegistry } from './createToolRegistry.js'
 import type { Registration } from './createToolRegistry.js'
 import { WebMcpTestkitError } from './errors.js'
 import { cloneJson, isRecord, serializeJson } from './json.js'
+import { readCallOptions } from './options.js'
 import type {
   ToolCallRecord,
   WebMcpTestkit,
@@ -55,7 +56,17 @@ async function executeTool(
     )
   }
 
-  const issues = registration.validate(clonedInput)
+  const { validate, execute } = registration
+  const issues = validate(clonedInput)
+
+  if (!Array.isArray(issues)) {
+    // Observe rejected promises from accidentally asynchronous validators.
+    Promise.resolve(issues).catch(() => undefined)
+
+    throw new TypeError(
+      'Validation must synchronously return an array of issues',
+    )
+  }
 
   signal.throwIfAborted()
 
@@ -68,7 +79,7 @@ async function executeTool(
   let output: unknown
 
   try {
-    output = await registration.execute(clonedInput, {
+    output = await execute(clonedInput, {
       signal,
     })
   } catch (error) {
@@ -91,6 +102,26 @@ async function executeTool(
   }
 }
 
+async function withCleanup<T>(outcome: Promise<T>, cleanup: () => void) {
+  let result: T
+
+  try {
+    result = await outcome
+  } catch (error) {
+    try {
+      cleanup()
+    } catch {
+      // Preserve the original failure when cleanup also fails.
+    }
+
+    throw error
+  }
+
+  cleanup()
+
+  return result
+}
+
 function createCall(
   name: string,
   signal: AbortSignal | undefined,
@@ -107,6 +138,11 @@ function createCall(
     // Cancellation wins even when the callback rejects from its abort listener.
     cancellation.reject(reason)
     controller.abort(reason)
+  }
+
+  function cleanup() {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', onCallerAbort)
   }
 
   const onCallerAbort = () =>
@@ -148,11 +184,7 @@ function createCall(
         preparedInput.reject(error)
       }
 
-      return outcome
-    },
-    cleanup() {
-      clearTimeout(timeout)
-      signal?.removeEventListener('abort', onCallerAbort)
+      return withCleanup(outcome, cleanup)
     },
   }
 }
@@ -181,11 +213,15 @@ function createCaller({
     }
 
     calls.push(record)
-    const { signal, timeoutMs = defaultTimeoutMs } = callOptions
-    let call: ReturnType<typeof createCall> | undefined
 
     try {
+      const { signal, timeoutMs } = readCallOptions(
+        callOptions,
+        defaultTimeoutMs,
+      )
+
       assertTimeout(timeoutMs)
+      assertOpen()
 
       if (signal?.aborted === true) {
         throw new WebMcpTestkitError('ABORTED', `Call aborted: ${name}`, {
@@ -202,7 +238,7 @@ function createCaller({
         )
       }
 
-      call = createCall(name, signal, timeoutMs)
+      const call = createCall(name, signal, timeoutMs)
 
       pending.set(record.id, call.cancel)
       const result = await call.start(registration, input)
@@ -223,7 +259,6 @@ function createCaller({
 
       throw failure
     } finally {
-      call?.cleanup()
       pending.delete(record.id)
     }
   }

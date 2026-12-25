@@ -42,7 +42,8 @@ export function checkHookRunners(root, temporary) {
     test('typed Jest matcher', () => {
       expect(getJest().listTools()).toHaveTool('tool')
       expect(getJest().listTools()).not.toHaveTool('missing')
-      expect.toHaveTool('tool')
+      const matcher: ReturnType<typeof expect.anything> = expect.toHaveTool('tool')
+      matcher.asymmetricMatch(getJest().listTools())
       // @ts-expect-error Tool names must be strings.
       expect(getJest().listTools()).toHaveTool(123)
       // @ts-expect-error Dynamic output remains unknown.

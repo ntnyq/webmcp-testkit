@@ -316,3 +316,183 @@ test('dispose closes calls and retains diagnostic history', async ({
     { id: 1, toolName: 'echo', status: 'succeeded' },
   ])
 })
+
+test('callbacks never receive the internal registration as this', async ({
+  expect,
+}) => {
+  const validate = vi.fn<() => []>(() => [])
+  const execute = vi.fn<() => null>(() => null)
+  const kit = createWebMcpTestkit({ validator: { compile: () => validate } })
+
+  try {
+    await kit.registrar.registerTool(createTool(execute))
+    await kit.callTool('echo')
+    expect(validate.mock.contexts).toEqual([undefined])
+    expect(execute.mock.contexts).toEqual([undefined])
+  } finally {
+    kit.dispose()
+  }
+})
+
+test.for([
+  ['boolean', (): boolean => false],
+  [
+    'object',
+    () => ({
+      length: 0,
+    }),
+  ],
+  ['promise', () => Promise.resolve([])],
+  ['rejected promise', () => Promise.reject(new Error('validation failed'))],
+] as const)(
+  'rejects a validator returning a %s',
+  async ([, validate], { expect }) => {
+    const execute = vi.fn<() => null>(() => null)
+    const kit = createWebMcpTestkit({
+      // @ts-expect-error JavaScript validators may violate the synchronous contract.
+      validator: { compile: () => validate },
+    })
+
+    try {
+      await kit.registrar.registerTool(createTool(execute))
+      await expect(kit.callTool('echo')).rejects.toMatchObject({
+        code: 'EXECUTION_FAILED',
+        cause: { name: 'TypeError' },
+      })
+      expect(execute).not.toHaveBeenCalled()
+      kit.assertIdle()
+    } finally {
+      kit.dispose()
+    }
+  },
+)
+
+test('registration validates the same snapshot it publishes', async ({
+  webmcp,
+  expect,
+}) => {
+  const name = vi
+    .fn<() => string>(() => 'invalid name')
+    .mockReturnValueOnce('echo')
+  const hint = vi.fn<() => boolean>(() => false).mockReturnValueOnce(true)
+  const schema = vi.fn<() => { type: string }>(() => ({
+    type: 'object',
+  }))
+
+  await webmcp.registrar.registerTool({
+    ...createTool(),
+    get name() {
+      return name()
+    },
+    get inputSchema() {
+      return schema()
+    },
+    annotations: {
+      get readOnlyHint() {
+        return hint()
+      },
+    },
+  })
+  expect(webmcp.listTools()).toMatchObject([
+    {
+      name: 'echo',
+      annotations: { readOnlyHint: true },
+      inputSchema: { type: 'object' },
+    },
+  ])
+
+  for (const read of [name, hint, schema]) {
+    expect(read).toHaveBeenCalledTimes(1)
+  }
+})
+
+test('invalid signals cannot leak calls or registrations', async ({
+  webmcp,
+  expect,
+}) => {
+  const options = { signal: new AbortController() }
+
+  await expect(
+    // @ts-expect-error A controller is not a signal.
+    webmcp.registrar.registerTool(createTool(), options),
+  ).rejects.toMatchObject({ code: 'INVALID_OPTIONS' })
+  expect(webmcp.listTools()).toEqual([])
+  await webmcp.registrar.registerTool(createTool())
+  // @ts-expect-error A controller is not a signal.
+  await expect(webmcp.callTool('echo', {}, options)).rejects.toMatchObject({
+    code: 'INVALID_OPTIONS',
+  })
+  expect(webmcp.getCalls()).toMatchObject([
+    { status: 'failed', errorCode: 'INVALID_OPTIONS' },
+  ])
+  webmcp.assertIdle()
+})
+
+test('unreadable call options leave a failed record', async ({
+  webmcp,
+  expect,
+}) => {
+  const cause = new Error('cannot read timeout')
+
+  await expect(
+    webmcp.callTool(
+      'echo',
+      {},
+      {
+        get timeoutMs(): number {
+          throw cause
+        },
+      },
+    ),
+  ).rejects.toMatchObject({ code: 'INVALID_OPTIONS', cause })
+  expect(webmcp.getCalls()).toMatchObject([
+    { status: 'failed', errorCode: 'INVALID_OPTIONS' },
+  ])
+  webmcp.assertIdle()
+})
+
+test('cleanup failures release pending calls and preserve the original error', async ({
+  webmcp,
+  expect,
+}) => {
+  const { signal } = new AbortController()
+  const cleanupError = new Error('cleanup failed')
+  const remove = vi
+    .spyOn(signal, 'removeEventListener')
+    .mockImplementation(() => {
+      throw cleanupError
+    })
+
+  try {
+    await webmcp.registrar.registerTool(createTool())
+    await expect(
+      webmcp.callTool('echo', null, { signal }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(webmcp.callTool('echo', {}, { signal })).rejects.toMatchObject(
+      { code: 'EXECUTION_FAILED', cause: cleanupError },
+    )
+    webmcp.assertIdle()
+  } finally {
+    remove.mockRestore()
+  }
+})
+
+test('rejects asynchronous compilers without leaving an unhandled rejection', async ({
+  expect,
+}) => {
+  const kit = createWebMcpTestkit({
+    // @ts-expect-error JavaScript compilers can accidentally return promises.
+    validator: { compile: () => Promise.reject(new Error('compiler failed')) },
+  })
+
+  try {
+    await expect(
+      kit.registrar.registerTool(createTool()),
+    ).rejects.toMatchObject({
+      code: 'INVALID_SCHEMA',
+    })
+    expect(kit.listTools()).toEqual([])
+  } finally {
+    kit.dispose()
+  }
+})

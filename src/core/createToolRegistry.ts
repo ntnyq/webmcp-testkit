@@ -1,5 +1,6 @@
 import { WebMcpTestkitError } from './errors.js'
 import { cloneJson, isRecord } from './json.js'
+import { assertSignal } from './options.js'
 import type {
   RegisterToolOptions,
   SchemaValidator,
@@ -16,15 +17,20 @@ export interface Registration {
 
 const RE_TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/u
 
-function validateTool(tool: ToolDefinition | null | undefined) {
+function captureTool(tool: ToolDefinition | null | undefined) {
+  if (tool == null) {
+    throw new WebMcpTestkitError('INVALID_TOOL', 'Expected a tool definition')
+  }
+
+  const { name, description, title, execute } = tool
+
   if (
-    tool == null ||
-    typeof tool.name !== 'string' ||
-    !RE_TOOL_NAME.test(tool.name) ||
-    typeof tool.description !== 'string' ||
-    tool.description.trim().length === 0 ||
-    typeof tool.execute !== 'function' ||
-    (tool.title !== undefined && typeof tool.title !== 'string')
+    typeof name !== 'string' ||
+    !RE_TOOL_NAME.test(name) ||
+    typeof description !== 'string' ||
+    description.trim().length === 0 ||
+    typeof execute !== 'function' ||
+    (title !== undefined && typeof title !== 'string')
   ) {
     throw new WebMcpTestkitError(
       'INVALID_TOOL',
@@ -32,22 +38,38 @@ function validateTool(tool: ToolDefinition | null | undefined) {
     )
   }
 
-  validateAnnotations(tool.annotations)
+  const annotations = captureAnnotations(tool.annotations)
+
+  return {
+    name,
+    description,
+    title,
+    execute,
+    annotations,
+  }
 }
 
-function validateAnnotations(annotations: ToolDefinition['annotations']) {
-  if (
-    annotations !== undefined &&
-    (!isRecord(annotations) ||
-      Object.values(annotations).some(
-        hint => hint !== undefined && typeof hint !== 'boolean',
-      ))
-  ) {
-    throw new WebMcpTestkitError(
-      'INVALID_TOOL',
-      'Tool annotations must contain boolean hints',
-    )
+function captureAnnotations(annotations: ToolDefinition['annotations']) {
+  if (annotations === undefined) {
+    return undefined
   }
+
+  if (isRecord(annotations)) {
+    const snapshot = { ...annotations }
+
+    if (
+      Object.values(snapshot).every(
+        hint => hint === undefined || typeof hint === 'boolean',
+      )
+    ) {
+      return snapshot
+    }
+  }
+
+  throw new WebMcpTestkitError(
+    'INVALID_TOOL',
+    'Tool annotations must contain boolean hints',
+  )
 }
 
 function assertAvailable(
@@ -78,8 +100,10 @@ function compileSchema(
   let validate: Registration['validate']
 
   try {
-    if (tool.inputSchema !== undefined) {
-      const schema = cloneJson(tool.inputSchema)
+    const source = tool.inputSchema
+
+    if (source !== undefined) {
+      const schema = cloneJson(source)
 
       if (!isRecord(schema)) {
         throw new TypeError('inputSchema must serialize to an object')
@@ -94,6 +118,9 @@ function compileSchema(
     )
 
     if (typeof validate !== 'function') {
+      // An asynchronous compiler can reject after registration has failed.
+      Promise.resolve(validate).catch(() => undefined)
+
       throw new TypeError(
         'SchemaValidator.compile must return a validation function',
       )
@@ -132,9 +159,10 @@ export function createToolRegistry(
     options: RegisterToolOptions = {},
   ) {
     assertOpen()
-    validateTool(tool)
-    const { name, description, title, execute, annotations } = tool
+    const { name, description, title, execute, annotations } = captureTool(tool)
     const { signal } = options
+
+    assertSignal(signal)
 
     assertOpen()
     assertAvailable(registrations, name, signal)
@@ -145,7 +173,7 @@ export function createToolRegistry(
       description,
       ...(title === undefined ? {} : { title }),
       ...(inputSchema === undefined ? {} : { inputSchema }),
-      ...(annotations === undefined ? {} : { annotations: { ...annotations } }),
+      ...(annotations === undefined ? {} : { annotations }),
     }
     const registration: Registration = {
       metadata,

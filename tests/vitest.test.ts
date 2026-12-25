@@ -1,11 +1,10 @@
-import { expectTypeOf, vi } from 'vitest'
+import assert from 'node:assert/strict'
+import { afterAll, describe, expectTypeOf, vi } from 'vitest'
 import type { ToolCallResult, WebMcpTestkit } from 'webmcp-testkit'
 import { createWebMcpTest, test } from 'webmcp-testkit/vitest'
 
-let previousKit: WebMcpTestkit | undefined
-
 test('fixture owns its registrations', async ({ webmcp, expect }) => {
-  previousKit = webmcp
+  expect(webmcp.listTools()).toEqual([])
   await webmcp.registrar.registerTool({
     name: 'owned',
     description: 'Owned by this test',
@@ -14,16 +13,24 @@ test('fixture owns its registrations', async ({ webmcp, expect }) => {
   expect(webmcp.listTools()).toHaveTool('owned')
 })
 
-test('fixture is disposed before the following test', async ({
-  webmcp,
-  expect,
-}) => {
-  expect(previousKit).toBeDefined()
-  expect(previousKit?.listTools()).toEqual([])
-  await expect(previousKit?.callTool('owned')).rejects.toMatchObject({
-    code: 'DISPOSED',
+describe('fixture cleanup', () => {
+  let fixture: WebMcpTestkit
+
+  test('fixture is disposed after the test', async ({ webmcp }) => {
+    fixture = webmcp
+    await webmcp.registrar.registerTool({
+      name: 'owned',
+      description: 'Removed during teardown',
+      execute: () => null,
+    })
   })
-  expect(webmcp.listTools()).toEqual([])
+
+  afterAll(async () => {
+    assert.deepEqual(fixture.listTools(), [])
+    await assert.rejects(fixture.callTool('owned'), {
+      code: 'DISPOSED',
+    })
+  })
 })
 
 test('matchers inspect metadata without executing tools', async ({
