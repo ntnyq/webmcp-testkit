@@ -1,11 +1,14 @@
 {
   "name": "webmcp-testkit",
   "version": "0.0.0",
-  "description": "Deterministic WebMCP tool testing for Vitest, Jest and Mocha",
+  "description": "Deterministic WebMCP tool testing for Vitest, Jest, Mocha, Node.js, Bun and Rstest",
   "keywords": [
+    "bun",
     "jest",
     "json-schema",
     "mocha",
+    "node:test",
+    "rstest",
     "testing",
     "testkit",
     "vitest",
@@ -52,6 +55,18 @@
     "./mocha": {
       "types": "./dist/mocha.d.ts",
       "default": "./dist/mocha.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./bun": {
+      "types": "./dist/bun.d.ts",
+      "default": "./dist/bun.js"
+    },
+    "./rstest": {
+      "types": "./dist/rstest.d.ts",
+      "default": "./dist/rstest.js"
     }
   },
   "publishConfig": {
@@ -69,10 +84,13 @@
     "release": "run-s release:check release:version",
     "release:check": "run-s format:check build lint typecheck test test:package",
     "release:version": "bumpp",
-    "test": "run-s test:vitest test:jest test:mocha",
+    "test": "run-s test:vitest test:jest test:mocha test:node test:bun test:rstest",
+    "test:bun": "bun test ./tests/bun/ ./examples/bun/",
     "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.mjs --runInBand",
     "test:mocha": "mocha \"tests/mocha/**/*.test.mjs\" \"examples/mocha/**/*.test.mjs\"",
+    "test:node": "node --test tests/node/*.test.ts examples/node/*.test.ts",
     "test:package": "node scripts/checkPackage.mjs",
+    "test:rstest": "rstest run",
     "test:vitest": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -83,6 +101,8 @@
     "@jest/globals": "^30.5.2",
     "@ntnyq/linter-rules": "^0.1.0",
     "@ntnyq/tsconfig": "^3.1.0",
+    "@rstest/core": "1.0.0",
+    "@types/bun": "1.5.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.6.12",
     "bumpp": "^12.3.0",
@@ -101,6 +121,7 @@
   },
   "peerDependencies": {
     "@jest/globals": "^30.5.1",
+    "@rstest/core": "^1.0.0",
     "expect": "^30.5.1",
     "jest": "^30.5.1",
     "mocha": "^12.0.0",
@@ -120,6 +141,9 @@
       "optional": true
     },
     "mocha": {
+      "optional": true
+    },
+    "@rstest/core": {
       "optional": true
     }
   },

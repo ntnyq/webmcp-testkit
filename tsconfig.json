@@ -6,7 +6,8 @@
     "target": "ESNext",
     "lib": ["DOM", "ES2024"],
     "module": "ESNext",
-    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "types": ["node", "bun"],
     "skipLibCheck": true
   },
   "include": [

@@ -26,6 +26,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
 
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
       - run: npm install -g npm@latest
       - run: pnpm publish --no-git-checks
