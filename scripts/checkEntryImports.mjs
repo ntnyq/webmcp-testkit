@@ -16,6 +16,12 @@ export function checkEntryImports(packageRoot, exportsMap) {
   const entries = [
     ['index', [], []],
     ['ajv', [ajv], []],
+    ['browser', [ajv], []],
+    [
+      'playwright',
+      ['@playwright/test', 'node:fs', 'node:timers/promises'],
+      ['@playwright/test'],
+    ],
     ['node', [ajv], ['node:test']],
     ['bun', [ajv, 'bun:test'], ['bun:test']],
     ['rstest', [ajv, '@rstest/core'], ['@rstest/core']],
@@ -48,7 +54,11 @@ function externalImports(entry) {
   const declarations = entry.endsWith('.d.ts')
 
   for (const file of files) {
-    const source = readFileSync(file, 'utf8')
+    // Generated JSDoc examples can contain literal imports.
+    const source = readFileSync(file, 'utf8').replace(
+      /\/\*\*[\s\S]*?\*\//gu,
+      ' ',
+    )
     const imports = source.matchAll(
       /\b(?:from\s+|import\s*\(?\s*|declare module\s+)['"]([^'"]+)['"]/gu,
     )

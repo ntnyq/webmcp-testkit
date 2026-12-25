@@ -18,3 +18,4 @@ lib-cov
 # pnpm
 .pnpm-debug.log*
 .pnpm-store
+/test-results/

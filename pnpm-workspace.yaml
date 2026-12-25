@@ -1,7 +1,11 @@
+packages:
+  - docs
+
 minimumReleaseAge: 0
 ignoreWorkspaceRootCheck: true
 shellEmulator: true
 pmOnFail: warn
+
 # These dependencies use their installed prebuilt native binaries.
 allowBuilds:
   '@parcel/watcher': false

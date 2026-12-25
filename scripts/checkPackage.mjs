@@ -49,6 +49,7 @@ try {
 
   assert.ok(files.has('README.md'))
   assert.ok(files.has('LICENSE'))
+  assert.ok(files.has('dist/browser/inject.iife.js'))
   assert.ok(
     ![...files].some(path => /^(?:src|tests|node_modules)\//u.test(path)),
   )
@@ -93,6 +94,12 @@ try {
   })
 
   checkScopedRunners(root, temporary)
+  mkdirSync(join(modules, '@playwright'), { recursive: true })
+  symlinkSync(
+    realpathSync(join(root, 'node_modules/@playwright/test')),
+    join(modules, '@playwright/test'),
+    'junction',
+  )
   symlinkSync(
     realpathSync(join(root, 'node_modules/vitest')),
     join(modules, 'vitest'),
@@ -102,20 +109,66 @@ try {
     join(temporary, 'consumer.ts'),
     `
     import { expect } from 'vitest'
-    import { createWebMcpTestkit, type ToolCallResult, type WebMcpTestkit } from 'webmcp-testkit'
+    import { installWebMcp } from 'webmcp-testkit/browser'
+    import { test as browserTest, type PlaywrightDocument, type PlaywrightWebMcp } from 'webmcp-testkit/playwright'
+    const install: () => WebMcpTestkit = installWebMcp
+    browserTest.use({ webmcpMode: 'native' })
+    browserTest('browser consumer', async ({ page, webmcp }) => {
+      const client: PlaywrightWebMcp = webmcp
+      const frame = page.frame('cart')
+      if (frame) {
+        const child: PlaywrightDocument = await client.forFrame(frame, { fromOrigins: ['https://cart.test'] })
+        await child.listTools()
+      }
+      const manifest: ToolManifest = await client.exportManifest()
+      const result: ToolCallResult = await client.callTool('count')
+      void manifest
+      void result
+    })
+    import { createMockTool, createWebMcpTestkit, diffToolManifests, type ToolManifest, type ToolManifestDiff, type ToolManifestChange, type Tool, type ToolSource, type ToolCallResult, type ToolManagerTool, type RegistrarPort, type WebMcpTestkit } from 'webmcp-testkit'
     import { createAjvValidator } from 'webmcp-testkit/ajv'
-    import { test, createWebMcpTest, webMcpMatchers } from 'webmcp-testkit/vitest'
+    import { test, createWebMcpTest, webMcpMatchers, type WebMcpMatchers } from 'webmcp-testkit/vitest'
+    const discoveryOnly: WebMcpMatchers = { toHaveTool: webMcpMatchers.toHaveTool }
+    expect.extend(discoveryOnly)
     expect.extend(webMcpMatchers)
     const core: WebMcpTestkit = createWebMcpTestkit({ validator: createAjvValidator() })
+    const baseline: ToolManifest = core.exportManifest()
+    const diff: ToolManifestDiff = diffToolManifests(baseline, core.exportManifest())
+    const breaking: ToolManifestChange[] = diff.breaking
+    void breaking
+    const legacy: RegistrarPort = core.registrar
+    await legacy.registerTool({ name: 'legacy', description: 'Flat', execute: () => true })
+    const nested: ToolManagerTool = {
+      name: 'nested',
+      naturalLanguageProperties: {
+        description: 'Nested',
+        inputSchema: { type: 'object' },
+        outputSchema: { type: 'boolean' },
+        annotations: { effectHint: 'none', outputTrustHint: 'trusted', audienceHint: 'user' },
+      },
+      execute: () => true,
+    }
+    const source: ToolSource = core.createToolSource()
+    core.toolManager.waitForToolsUntil(core.toolManager.registerTool(nested))
+    await core.waitForToolsReady()
+    const tool: Tool = await core.waitForTool('nested')
+    const value: unknown = await tool.execute({})
+    void value
+    void source.tools
+    await core.waitForToolRemoval('absent')
     core.dispose()
     test('typed consumer', async ({ webmcp, expect }) => {
       expect(webmcp.listTools()).not.toHaveTool('missing')
+      await webmcp.registrar.registerTool(createMockTool({ name: 'dynamic', description: 'Mock', result: true }))
+      expect(webmcp).toHaveToolCount(1)
+      expect(webmcp).not.toHaveFailedToolCall('dynamic', 'INVALID_OUTPUT')
+      expect(webmcp).toBeIdle()
       const result: ToolCallResult = await webmcp.callTool('dynamic')
       // @ts-expect-error Dynamic tool output cannot be trusted as a string.
       const unsafe: string = result.value
       void unsafe
     })
-    createWebMcpTest({ timeoutMs: 100 }).extend<{ application: string }>({ application: 'ready' })
+    createWebMcpTest({ timeoutMs: 100, history: { captureInput: true, maxEntries: 10 } }).extend<{ application: string }>({ application: 'ready' })
   `,
   )
   execFileSync(
