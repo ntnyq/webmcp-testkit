@@ -22,7 +22,10 @@ const temporary = mkdtempSync(join(tmpdir(), 'webmcp-testkit-'))
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 try {
-  const [packed] = /** @type {[{files: {path: string}[]}]} */ (
+  /**
+   * @typedef {{files: {path: string}[]}} PackResult
+   */
+  const results = /** @type {PackResult[] | Record<string, PackResult>} */ (
     JSON.parse(
       execFileSync(npm, ['pack', '--dry-run', '--json', '--ignore-scripts'], {
         cwd: root,
@@ -34,6 +37,10 @@ try {
     /** @type {{name: string, exports: Record<string,string | Record<string,string>>}} */ (
       JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
     )
+  // npm 11 returns an array, while npm 12 keys results by package name.
+  const packed = Array.isArray(results) ? results[0] : results[manifest.name]
+
+  assert.ok(packed, `Missing npm pack result for ${manifest.name}`)
   const files = new Set(packed.files.map(file => file.path))
 
   for (const entry of Object.values(manifest.exports)) {

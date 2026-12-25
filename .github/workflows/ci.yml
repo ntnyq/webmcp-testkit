@@ -28,6 +28,8 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run typecheck
       - run: pnpm run test:package
+      - name: Check package with npm 12
+        run: npm exec --yes --package=npm@12 -- node scripts/checkPackage.mjs
       - run: pnpm exec playwright install --with-deps chromium --only-shell
       - run: pnpm run test:playwright
 
