@@ -35,3 +35,18 @@ export type {
   WebMcpTestkitOptions,
   WebMcpSetupOptions,
 } from './core/types.js'
+export { DEFAULT_TARGET, TARGET_ALIASES } from './core/targets/profiles.js'
+export type { WebMcpSnapshot, WebMcpTarget } from './core/targets/profiles.js'
+export type {
+  ChromeToolManager,
+  DiscoveryContext,
+  DocumentTool,
+  DocumentRegistrationOptions,
+  ExecutableTool,
+  ModelContext,
+  SourceRegistrationOptions,
+  SourceToolManager,
+  SplitToolManager,
+  TargetTestkit,
+  ToolEvents,
+} from './core/targets/types.js'

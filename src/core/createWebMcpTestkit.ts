@@ -8,6 +8,10 @@ import { isRecord, serializeJson } from './json.js'
 import { createManifest } from './manifest.js'
 import { assertTimeout, readCallOptions } from './options.js'
 import { parseOrigin } from './origins.js'
+import { PROFILES, resolveTarget } from './targets/profiles.js'
+import type { WebMcpTarget, WebMcpProfile } from './targets/profiles.js'
+import { createProtocol } from './targets/protocol.js'
+import type { TargetTestkit } from './targets/types.js'
 import type {
   Tool,
   ToolCallRecord,
@@ -105,9 +109,37 @@ function validateToolValue(
 }
 
 /**
+ * Checks the JSON container passed to a callback. Protocol calls also allow arrays.
+ * @param value - Parsed JSON input.
+ * @param protocol - Present for protocol invocations.
+ * @returns Whether the input supports object property access.
+ */
+function isToolInput(
+  value: unknown,
+  protocol?: WebMcpProfile,
+): value is Record<string, unknown> {
+  return isRecord(value) || (protocol !== undefined && Array.isArray(value))
+}
+
+/**
+ * Protocol behavior for one execution, independent of the registrar used.
+ */
+interface ExecutionSettings {
+  /**
+   * Conversion rules applied only to protocol calls.
+   */
+  protocol: WebMcpProfile | undefined
+  /**
+   * Optional receiver for activation and cancellation events.
+   */
+  events: EventTarget | undefined
+}
+
+/**
  * Validates the input snapshot and checks the parsed result when enabled.
  * @param registration - Entry captured before the call started.
  * @param input - JSON copy prepared after cancellation handlers are attached.
+ * @param settings - Protocol conversions and optional event receiver.
  * @param signal - Call signal checked before execution and around serialization.
  * @returns JSON text and the value parsed from that same text.
  * @throws WebMcpTestkitError on cancellation, invalid data or callback failure.
@@ -116,13 +148,15 @@ async function executeTool(
   registration: Registration,
   input: Promise<unknown>,
   signal: AbortSignal,
+  settings: ExecutionSettings,
 ) {
+  const { protocol, events } = settings
   const { name } = registration.metadata
   const clonedInput = await input
 
   signal.throwIfAborted()
 
-  if (!isRecord(clonedInput)) {
+  if (!isToolInput(clonedInput, protocol)) {
     throw new WebMcpTestkitError(
       'INVALID_INPUT',
       'Tool input must serialize to an object',
@@ -131,9 +165,22 @@ async function executeTool(
 
   const { execute } = registration
 
-  validateToolValue(registration, clonedInput, signal, 'input')
+  // The kit's implicit object schema applies to test helpers only.
+  if (!protocol || registration.metadata.inputSchema) {
+    validateToolValue(registration, clonedInput, signal, 'input')
+  }
 
   let output: unknown
+
+  const notify = (type: string) =>
+    events?.dispatchEvent(Object.assign(new Event(type), { toolName: name }))
+  const onCancel = () => notify('toolcancel')
+
+  if (events) {
+    signal.addEventListener('abort', onCancel, { once: true })
+  }
+
+  notify('toolactivated')
 
   try {
     output = await execute(clonedInput, {
@@ -145,10 +192,14 @@ async function executeTool(
       `Tool callback failed: ${name}`,
       { cause: error },
     )
+  } finally {
+    signal.removeEventListener('abort', onCancel)
   }
 
   signal.throwIfAborted()
-  const serialized = serializeJson(output)
+  const serialized = serializeJson(
+    protocol?.result === 'value' && output === undefined ? null : output,
+  )
 
   signal.throwIfAborted()
   const value: unknown = JSON.parse(serialized)
@@ -193,12 +244,14 @@ async function withCleanup<T>(outcome: Promise<T>, cleanup: () => void) {
  * @param name - Tool name for timeout and cancellation diagnostics.
  * @param signal - Caller signal, independent of the registration lifetime.
  * @param timeoutMs - Maximum wait in milliseconds.
+ * @param settings - Protocol conversions and optional event receiver.
  * @returns A cancellation callback and a start function for one invocation.
  */
 function createCall(
   name: string,
   signal: AbortSignal | undefined,
   timeoutMs: number,
+  settings: ExecutionSettings,
 ) {
   const controller = new AbortController()
   let timeout: ReturnType<typeof setTimeout> | undefined
@@ -244,6 +297,7 @@ function createCall(
         registration,
         preparedInput.promise,
         controller.signal,
+        settings,
       )
       const outcome = Promise.race([cancellation.promise, execution])
 
@@ -276,6 +330,10 @@ function createCall(
  */
 interface CallContext {
   /**
+   * Registration receiver for snapshots with activation events.
+   */
+  events?: EventTarget | undefined
+  /**
    * Throws before recording a call on a disposed kit.
    */
   assertOpen: () => void
@@ -302,14 +360,18 @@ interface CallContext {
  * An optional metadata identity restricts execution to one discovered registration.
  * @param context - Registry, timeout, history and pending calls for one kit.
  * @param expected - Metadata identity that a discovered handle must still match.
+ * @param protocol - Optional protocol conversion rules.
  * @param callerLifetime - Cancels remote calls when their caller is disposed.
  * @returns A caller that records failures as well as successful results.
  */
 function createToolCaller(
-  { assertOpen, registry, defaultTimeoutMs, pending, history }: CallContext,
+  context: CallContext,
   expected?: ToolMetadata,
   callerLifetime?: AbortSignal,
+  protocol?: WebMcpProfile,
 ): WebMcpTestkit['callTool'] {
+  const { assertOpen, registry, defaultTimeoutMs, pending, history } = context
+
   return async function callTool(name, input = {}, callOptions = {}) {
     assertOpen()
     const entry = history.start(name)
@@ -340,7 +402,10 @@ function createToolCaller(
         )
       }
 
-      const call = createCall(name, signal, timeoutMs)
+      const call = createCall(name, signal, timeoutMs, {
+        protocol,
+        events: context.events,
+      })
 
       pending.set(record, call.cancel)
       const result = await call.start(registration, () =>
@@ -407,8 +472,75 @@ function assertIdle(pending: CallContext['pending']) {
 }
 
 /**
+ * Shares one registry and call history across helpers and protocol receivers.
+ * @param options - Validator, target and kit defaults.
+ * @returns Public operations and private resources for document lifetime management.
+ */
+function createKitState(options: WebMcpTestkitOptions) {
+  const { validator, origin, defaultTimeoutMs, validateOutput } =
+    readTestkitDefaults(options)
+  const pending = new Map<
+    ToolCallRecord,
+    (reason: WebMcpTestkitError) => void
+  >()
+  const target = resolveTarget(options.target)
+  const profile = PROFILES[target]
+  const history = createHistory(options.history)
+  const lifetime = new AbortController()
+  const assertOpen = () => lifetime.signal.throwIfAborted()
+
+  const registry = createToolRegistry(validator, assertOpen, validateOutput)
+  const context: CallContext = {
+    assertOpen,
+    registry,
+    defaultTimeoutMs,
+    pending,
+    history,
+  }
+
+  const {
+    dispose: stopDiscovery,
+    observers,
+    ...discovery
+  } = createDiscovery(
+    registry,
+    metadata => createToolHandle(context, metadata),
+    assertOpen,
+    defaultTimeoutMs,
+  )
+  const registrar = {
+    registerTool: registry.registerTool,
+    waitForToolsUntil: discovery.waitForToolsUntil,
+  }
+
+  const { ports, events, ToolSource } = createProtocol({
+    profile,
+    registry,
+    registrar,
+    observers,
+    bind: metadata => createToolCaller(context, metadata, undefined, profile),
+    lifetime: lifetime.signal,
+    origin,
+  })
+
+  context.events = events
+
+  return {
+    context,
+    discovery,
+    lifetime,
+    origin,
+    ports,
+    registrar,
+    stopDiscovery,
+    target,
+    ToolSource,
+  }
+}
+
+/**
  * Creates an isolated registry and executor without importing a test runner.
- * @param options - Schema compiler, output checks, history and call timeout.
+ * @param options - Target, schema compiler, output checks, history and call timeout.
  * @returns A testkit whose resources are released by dispose.
  * @throws WebMcpTestkitError with INVALID_OPTIONS for invalid kit or history settings.
  *
@@ -424,38 +556,22 @@ function assertIdle(pending: CallContext['pending']) {
  * kit.dispose()
  * ```
  */
+export function createWebMcpTestkit<T extends WebMcpTarget = 'latest'>(
+  options: WebMcpTestkitOptions & { target?: T },
+): TargetTestkit<T>
 export function createWebMcpTestkit(
   options: WebMcpTestkitOptions,
 ): WebMcpTestkit {
-  const { validator, origin, defaultTimeoutMs, validateOutput } =
-    readTestkitDefaults(options)
-  const pending = new Map<
-    ToolCallRecord,
-    (reason: WebMcpTestkitError) => void
-  >()
-  const history = createHistory(options.history)
-  const lifetime = new AbortController()
-  const assertOpen = () => lifetime.signal.throwIfAborted()
-
-  const registry = createToolRegistry(validator, assertOpen, validateOutput)
-  const context = { assertOpen, registry, defaultTimeoutMs, pending, history }
-
-  const { dispose: stopDiscovery, ...discovery } = createDiscovery(
-    registry,
-    metadata => createToolHandle(context, metadata),
-    assertOpen,
-    defaultTimeoutMs,
-  )
-  const registrar = {
-    registerTool: registry.registerTool,
-    waitForToolsUntil: discovery.waitForToolsUntil,
-  }
+  const state = createKitState(options)
+  const { context, discovery, lifetime } = state
+  const { registry, pending, history } = context
 
   const kit: WebMcpTestkit = {
+    ...state.ports,
+    target: state.target,
     ...discovery,
     createToolSource: settings => createDocumentToolSource(kit, settings),
-    registrar,
-    toolManager: registrar,
+    registrar: state.registrar,
     listTools: registry.listTools,
     exportManifest: () => createManifest(registry.snapshot()),
     callTool: createToolCaller(context),
@@ -477,7 +593,7 @@ export function createWebMcpTestkit(
       )
 
       lifetime.abort(error)
-      stopDiscovery()
+      state.stopDiscovery()
       registry.dispose()
 
       for (const cancel of pending.values()) {
@@ -487,7 +603,8 @@ export function createWebMcpTestkit(
   }
 
   documentByKit.set(kit, {
-    origin,
+    ToolSource: state.ToolSource,
+    origin: state.origin,
     signal: lifetime.signal,
     registry,
     createToolSource: (...args) => discovery.createToolSource(...args),

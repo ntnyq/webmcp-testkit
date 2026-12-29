@@ -57,7 +57,7 @@ detailed(
 detailed(
   'matches metadata, exact inputs and retained outcomes',
   async ({ webmcp, expect }) => {
-    await webmcp.toolManager.registerTool(
+    await webmcp.registrar.registerTool(
       createMockTool({
         ...metadata,
         annotations: { effectHint: 'none', audienceHint: 'user' },

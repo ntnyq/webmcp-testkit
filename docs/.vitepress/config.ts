@@ -52,6 +52,7 @@ export default defineConfig({
             items: [
               { text: 'Getting started', link: '/guide/' },
               { text: 'Test runners', link: '/guide/runners' },
+              { text: 'API targets', link: '/guide/targets' },
               { text: 'Playwright and browsers', link: '/guide/browser' },
               { text: 'Runner examples', link: '/guide/examples' },
             ],
@@ -98,6 +99,7 @@ export default defineConfig({
             items: [
               { text: '快速开始', link: '/zh/guide/' },
               { text: '运行器配置', link: '/zh/guide/runners' },
+              { text: 'API 版本', link: '/zh/guide/targets' },
               { text: 'Playwright 与浏览器', link: '/zh/guide/browser' },
               { text: '运行器示例', link: '/zh/guide/examples' },
             ],

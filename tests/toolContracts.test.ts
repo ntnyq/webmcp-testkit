@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import { createWebMcpTestkit } from 'webmcp-testkit'
-import type { ToolManagerTool } from 'webmcp-testkit'
+import type { NaturalLanguageProperties, ToolManagerTool } from 'webmcp-testkit'
 import { createWebMcpTest, test } from 'webmcp-testkit/vitest'
 
 const flat = {
@@ -9,7 +9,9 @@ const flat = {
   execute: () => 1,
 }
 
-function defineTool(): ToolManagerTool {
+function defineTool(): ToolManagerTool & {
+  naturalLanguageProperties: NaturalLanguageProperties
+} {
   return {
     name: flat.name,
     naturalLanguageProperties: {
@@ -27,14 +29,14 @@ function defineTool(): ToolManagerTool {
   }
 }
 
-test('both ports share registrations and return detached flat metadata', async ({
+test('nested and flat definitions share registrations and return detached flat metadata', async ({
   webmcp,
   expect,
 }) => {
   const tool = defineTool()
   const lifetime = new AbortController()
 
-  await webmcp.toolManager.registerTool(tool, { signal: lifetime.signal })
+  await webmcp.registrar.registerTool(tool, { signal: lifetime.signal })
   await expect(webmcp.registrar.registerTool(flat)).rejects.toMatchObject({
     code: 'DUPLICATE_TOOL',
   })
@@ -131,7 +133,7 @@ test.for(['inputSchema', 'outputSchema'] as const)(
     const tool = defineTool()
 
     Reflect.deleteProperty(tool.naturalLanguageProperties, key)
-    await expect(webmcp.toolManager.registerTool(tool)).rejects.toMatchObject({
+    await expect(webmcp.registrar.registerTool(tool)).rejects.toMatchObject({
       code: 'INVALID_SCHEMA',
     })
     expect(webmcp.listTools()).toEqual([])

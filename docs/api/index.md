@@ -9,7 +9,7 @@
 | `assertIdle()`                                    | Throws `PENDING_CALLS` with tool names and invocation IDs if calls are still pending.     |
 | `dispose()`                                       | Removes registrations, cancels pending calls, and permanently closes the kit. Idempotent. |
 
-Tool names contain 1–128 ASCII letters, digits, underscores, dots, or hyphens. Descriptions must contain non-whitespace text. Duplicate or invalid registrations reject without replacing an existing tool.
+Tool names contain 1–128 ASCII letters, digits, underscores, dots, or hyphens. Supplied descriptions must contain non-whitespace text. Duplicate or invalid registrations reject without replacing an existing tool.
 
 Registration and execution have independent lifetimes:
 

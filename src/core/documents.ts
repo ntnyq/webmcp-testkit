@@ -3,6 +3,7 @@ import type { createDiscovery } from './discovery.js'
 import { WebMcpTestkitError } from './errors.js'
 import { assertSignal } from './options.js'
 import { parseOrigins } from './origins.js'
+import type { createProtocol } from './targets/protocol.js'
 import type {
   CallToolOptions,
   ToolMetadata,
@@ -14,6 +15,10 @@ import type {
  * Registration state and operations owned by one document.
  */
 interface DocumentState {
+  /**
+   * Window constructor bound to the provider registry.
+   */
+  ToolSource: ReturnType<typeof createProtocol>['ToolSource']
   /**
    * Canonical document origin, absent for local-only kits.
    */

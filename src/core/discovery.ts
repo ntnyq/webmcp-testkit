@@ -1,5 +1,5 @@
 import type { createToolRegistry } from './createToolRegistry.js'
-import { createToolSource } from './createToolSource.js'
+import { createToolSource, RegistrySource } from './createToolSource.js'
 import { WebMcpTestkitError } from './errors.js'
 import { assertSignal, assertTimeout, readCallOptions } from './options.js'
 import type {
@@ -190,6 +190,39 @@ function createDiscoveryWaits(
 }
 
 /**
+ * Connects document and test observers to the same synchronous change stream.
+ * @param registry - Registry of the current kit.
+ * @param conditions - Readiness and registration waits.
+ * @param observers - Source and document receivers.
+ * @returns Cleanup that detaches observers and rejects pending waits.
+ */
+function observeRegistry(
+  registry: ReturnType<typeof createToolRegistry>,
+  conditions: ReturnType<typeof createDiscoveryWaits>,
+  observers: Set<(disposed: boolean) => void>,
+) {
+  registry.onChange(() => {
+    for (const update of observers) {
+      update(false)
+    }
+
+    conditions.notifyWaiters()
+  })
+
+  /**
+   * Detaches tool sources before rejecting waits and releasing holds.
+   */
+  return function stopDiscovery() {
+    for (const update of observers) {
+      update(true)
+    }
+
+    observers.clear()
+    conditions.dispose()
+  }
+}
+
+/**
  * Coordinates local discovery and independent readiness holds for one kit.
  * @param registry - Registration identities and current metadata.
  * @param expose - Creates a public handle bound to the captured identity.
@@ -206,27 +239,14 @@ export function createDiscovery(
   const observers = new Set<(disposed: boolean) => void>()
   const conditions = createDiscoveryWaits(assertOpen, defaultTimeoutMs)
 
-  registry.onChange(() => {
-    for (const update of observers) {
-      update(false)
-    }
-
-    conditions.notifyWaiters()
-  })
-
-  /**
-   * Detaches tool sources before rejecting waits and releasing holds.
-   */
-  function stopDiscovery() {
-    for (const update of observers) {
-      update(true)
-    }
-
-    conditions.dispose()
-  }
+  const stopDiscovery = observeRegistry(registry, conditions, observers)
 
   return {
     dispose: stopDiscovery,
+    /**
+     * Shares registry notifications and observation lifetime with browser receivers.
+     */
+    observers,
     waitForToolsUntil: conditions.waitForToolsUntil,
     /**
      * Observes changes to the current tool list.
@@ -246,7 +266,10 @@ export function createDiscovery(
       assertSignal(signal)
       assertOpen()
 
-      return createToolSource(observers, snapshot, makeTool, signal)
+      return createToolSource(observers, snapshot, makeTool, {
+        source: new RegistrySource(),
+        owner: signal,
+      })
     },
     /**
      * Waits for a matching registration.

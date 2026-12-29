@@ -119,7 +119,21 @@ try {
     import { installWebMcp } from 'webmcp-testkit/browser'
     import { test as browserTest, type PlaywrightDocument, type PlaywrightWebMcp } from 'webmcp-testkit/playwright'
     const install: () => WebMcpTestkit = installWebMcp
-    browserTest.use({ webmcpMode: 'native' })
+    browserTest.use({ webmcpMode: 'native', webmcpTarget: 'chrome-latest' })
+    const chrome = installWebMcp({target: 'chrome-latest'})
+    const snapshot: 'chrome-2026-12-24' = chrome.target
+    const manager: import('webmcp-testkit').ChromeToolManager = chrome.toolManager
+    const ping = { name: 'ping', execute: () => true }
+    const options = { signal: new AbortController().signal, exposedToOrigins: ['https://shop.test'], composedUnderAncestorOrigins: ['*'] }
+    await manager.registerTool({ ...ping, ...options })
+    // @ts-expect-error Chromium accepts a single dictionary.
+    await chrome.toolManager.registerTool(ping, options)
+    chrome.dispose()
+    const oldChrome = installWebMcp({target: 'chrome-2026-12-13'})
+    const [handle] = await oldChrome.modelContext.getTools()
+    if (handle) await oldChrome.modelContext.executeTool(handle)
+    oldChrome.dispose()
+    void snapshot
     browserTest('browser consumer', async ({ page, webmcp }) => {
       const client: PlaywrightWebMcp = webmcp
       const frame = page.frame('cart')
@@ -138,7 +152,10 @@ try {
     const discoveryOnly: WebMcpMatchers = { toHaveTool: webMcpMatchers.toHaveTool }
     expect.extend(discoveryOnly)
     expect.extend(webMcpMatchers)
-    const core: WebMcpTestkit = createWebMcpTestkit({ validator: createAjvValidator() })
+    const core = createWebMcpTestkit({ validator: createAjvValidator() })
+    await core.toolManager.registerTool(ping, options)
+    // @ts-expect-error The draft reads options from the second argument.
+    await core.toolManager.registerTool({ ...ping, ...options })
     const baseline: ToolManifest = core.exportManifest()
     const diff: ToolManifestDiff = diffToolManifests(baseline, core.exportManifest())
     const breaking: ToolManifestChange[] = diff.breaking

@@ -1,6 +1,8 @@
 # 工具定义与注解
 
-`webmcp.toolManager` 和 `webmcp.registrar` 共用同一个注册入口，均接受扁平的 `ToolDefinition` 和下方 [WebMCP 草案](https://webmachinelearning.github.io/webmcp/#dictdef-toolmanagertool)中面向智能体的工具定义。已有应用可继续注入 `RegistrarPort`，需要同时接受两种定义时可使用 `ToolManagerPort`。
+在所有[目标版本](../guide/targets)中，`webmcp.registrar` 均可注册扁平或嵌套定义。协议入口会校验所选版本的字段位置。下例使用 `latest`。
+
+在 `chrome-latest` 下，`toolManager.registerTool` 从工具定义顶层读取[注册选项](../guide/targets)。默认草案和通用测试接口 `webmcp.registrar.registerTool` 通过第二个参数接收信号和来源列表。
 
 扁平定义要求提供 `name`、`description` 和 `execute`，输入与输出 Schema 均可省略。`ToolManagerTool` 将 `name` 和 `execute` 放在顶层，其余元数据放在 `naturalLanguageProperties` 中，其中 `description`、`inputSchema` 和 `outputSchema` 必填。两种定义都支持可选的 `title` 和 `annotations`。
 

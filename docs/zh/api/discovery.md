@@ -16,7 +16,7 @@ test('product lookup lifecycle', async ({ webmcp, expect }) => {
 
   const found = webmcp.waitForTool('lookup')
   const setup = Promise.resolve().then(() =>
-    webmcp.toolManager.registerTool(
+    webmcp.registrar.registerTool(
       createMockTool({
         name: 'lookup',
         description: 'Look up a product',
@@ -25,7 +25,7 @@ test('product lookup lifecycle', async ({ webmcp, expect }) => {
       { signal: lifetime.signal },
     ),
   )
-  webmcp.toolManager.waitForToolsUntil(setup)
+  webmcp.registrar.waitForToolsUntil(setup)
   await webmcp.waitForToolsReady()
   await setup
   const tool = await found
@@ -49,7 +49,7 @@ test('product lookup lifecycle', async ({ webmcp, expect }) => {
 
 `waitForTool(name)` 在指定名称存在时返回工具引用，`waitForToolRemoval(name)` 在名称不存在时完成。两者都会立即检查注册表，并在每次变更时重新检查，因此可以观察到同一轮同步变更中的中间状态。
 
-`toolManager.waitForToolsUntil(promise)` 和别名 `webmcp.waitForToolsUntil(promise)` 立即返回。每次调用都会推迟就绪时间，直到对应的 Promise 成功、失败或达到实例的 `timeoutMs`（默认 1,000 毫秒）。期间仍可发现和执行工具。`waitForToolsReady()` 会等到所有初始化任务结束或到达期限，包括等待期间新增的任务。要检查初始化错误，请单独等待原始 Promise。
+`registrar.waitForToolsUntil(promise)` 和别名 `webmcp.waitForToolsUntil(promise)` 立即返回。每次调用都会推迟就绪时间，直到对应的 Promise 成功、失败或达到实例的 `timeoutMs`（默认 1,000 毫秒）。期间仍可发现和执行工具。`waitForToolsReady()` 会等到所有初始化任务结束或到达期限，包括等待期间新增的任务。要检查初始化错误，请单独等待原始 Promise。
 
 三个等待方法均支持在末尾传入 `{ signal, timeoutMs }`，默认使用实例的超时时间。取消和超时分别以 `ABORTED` 和 `TIMED_OUT` 结束本次等待，初始化任务可以继续执行。等待操作不增加调用记录，也不影响 `assertIdle()`。
 

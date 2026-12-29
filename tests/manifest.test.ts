@@ -27,7 +27,7 @@ fixture(
     await webmcp.registrar.registerTool({ ...tool, execute })
     const lifetime = new AbortController()
 
-    await webmcp.toolManager.registerTool(
+    await webmcp.registrar.registerTool(
       {
         name: 'a',
         naturalLanguageProperties: {

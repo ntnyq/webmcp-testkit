@@ -23,7 +23,7 @@
 
 `createToolRegistry` 管理元数据、回调、编译后的校验函数和注册信号监听器。元数据检查和 Schema 编译均成功后，工具才会加入注册表。注销前会核对注册对象的身份，避免旧信号移除同名的新工具。
 
-`registrar` 与 `toolManager` 共用注册表。扁平定义和[面向智能体的定义](https://webmachinelearning.github.io/webmcp/#dictdef-toolmanagertool)统一转换为扁平的 `ToolMetadata`。嵌套定义要求同时提供输入和输出 Schema。
+`src/core/targets/` 中的[版本配置](../guide/targets)将别名解析为日期快照。协议入口和 `registrar` 共享注册标识、校验器和调用历史。仅协议调用按快照转换返回值和错误。
 
 核心要求显式传入同步的 `SchemaValidator`。校验器应保持被校验的值不变。Ajv 适配器为每份 Schema 创建独立的编译器，避免不同工具的 `$id` 冲突。输出校验在结果解析后执行。关闭 `validateOutput` 仍会编译 Schema 并执行序列化。
 
@@ -55,7 +55,7 @@
 
 ## 浏览器资源管理
 
-[Playwright 夹具](../guide/browser)按页面隔离注册表。注入模式使用独立脚本安装两个注册接口，在当前文档中保存取消控制器。测试进程通过绑定到文档的句柄取消指定调用。原生模式使用独立的 Chromium CDP 会话，按主框架过滤工具，通过注册 ID 发起单次调用。两种模式均接受 JSON 对象，并返回解码结果及其 JSON 文本。
+[Playwright 夹具](../guide/browser)按页面隔离注册表。注入模式使用独立脚本安装所选快照的接口，在当前文档中保存取消控制器。测试进程通过绑定到文档的句柄取消指定调用。原生模式使用独立的 Chromium CDP 会话，按主框架过滤工具，通过注册 ID 发起单次调用。两种模式均接受 JSON 对象，并返回解码结果及其 JSON 文本。
 
 ## 表单与文档生命周期
 

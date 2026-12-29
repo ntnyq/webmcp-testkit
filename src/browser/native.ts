@@ -1,6 +1,8 @@
 import type { CDPSession, Page } from '@playwright/test'
 import { WebMcpTestkitError } from '../core/errors.js'
 import { serializeJson } from '../core/json.js'
+import { PROFILES } from '../core/targets/profiles.js'
+import type { WebMcpSnapshot } from '../core/targets/profiles.js'
 import type { ToolCallResult, ToolMetadata } from '../core/types.js'
 
 /**
@@ -71,6 +73,9 @@ async function trackNativeTools(session: CDPSession) {
 
       if (annotations) {
         metadata.annotations = {
+          ...(annotations.debugging !== undefined && {
+            debugging: annotations.debugging,
+          }),
           ...(annotations.readOnly !== undefined && {
             readOnlyHint: annotations.readOnly,
           }),
@@ -184,19 +189,59 @@ async function invokeNativeTool(
 
 /**
  * CDP can enable the domain even when the page has no registration API.
+ * @param target - Explicit contract to probe, omitted for auto-detection.
  * @param page - Current main document, excluding the initial blank page.
  * @throws WebMcpTestkitError if neither native registration port is exposed.
  */
-async function assertNativeWebMcpAvailable(page: Page) {
-  if (
-    page.url() !== 'about:blank'
-    && !(await page.evaluate(
-      () => 'toolManager' in window || 'modelContext' in navigator,
-    ))
-  ) {
+async function assertNativeWebMcpAvailable(
+  page: Page,
+  target?: WebMcpSnapshot,
+) {
+  if (page.url() === 'about:blank') {
+    return
+  }
+
+  const missing = await page.evaluate(profile => {
+    const manager =
+      (window as Window & { toolManager?: Record<string, unknown> }).toolManager
+      ?? {}
+    const context =
+      (document as Document & { modelContext?: Record<string, unknown> })
+        .modelContext ?? {}
+
+    if (!profile) {
+      const available = [manager, context].some(
+        receiver => typeof receiver['registerTool'] === 'function',
+      )
+
+      return available ? undefined : 'registration API'
+    }
+
+    const receiver = profile.registration === 'modelContext' ? context : manager
+    const tool = (
+      window as Window & { Tool?: { prototype: { execute?: unknown } } }
+    ).Tool
+    const methods: [string, unknown][] = [
+      [`${profile.registration}.registerTool`, receiver['registerTool']],
+      [
+        `${profile.registration}.waitForToolsUntil`,
+        receiver['waitForToolsUntil'],
+      ],
+      profile.discovery === 'modelContext'
+        ? ['document.modelContext.getTools', context['getTools']]
+        : ['window.ToolSource', Reflect.get(window, 'ToolSource')],
+      profile.execution === 'modelContext'
+        ? ['document.modelContext.executeTool', context['executeTool']]
+        : ['Tool.prototype.execute', tool?.prototype.execute],
+    ]
+
+    return methods.find(([, method]) => typeof method !== 'function')?.[0]
+  }, target && PROFILES[target])
+
+  if (missing !== undefined) {
     throw new WebMcpTestkitError(
       'INVALID_OPTIONS',
-      'Native WebMCP is unavailable. Use a secure context and enable experimental web platform features in Chromium.',
+      `Native WebMCP${target ? ` (${target})` : ''} is missing ${missing}. Use a secure context and enable experimental web platform features in Chromium.`,
     )
   }
 }
@@ -204,10 +249,14 @@ async function assertNativeWebMcpAvailable(page: Page) {
 /**
  * Opens a dedicated Chromium session without changing page globals.
  * @param page - Playwright page under test.
+ * @param target - Optional contract checked on each document operation.
  * @returns A main-frame backend with no fallback or automatic retries.
  * @throws WebMcpTestkitError if Chromium or the WebMCP domain is unavailable.
  */
-export async function connectNativeBackend(page: Page) {
+export async function connectNativeBackend(
+  page: Page,
+  target?: WebMcpSnapshot,
+) {
   const session = await page
     .context()
     .newCDPSession(page)
@@ -229,8 +278,8 @@ export async function connectNativeBackend(page: Page) {
        * @throws WebMcpTestkitError if native registration is unavailable.
        */
       async listTools() {
-        if (!tools.size) {
-          await assertNativeWebMcpAvailable(page)
+        if (target || !tools.size) {
+          await assertNativeWebMcpAvailable(page, target)
         }
 
         return Array.from(tools.values(), ({ metadata }) =>
@@ -246,12 +295,18 @@ export async function connectNativeBackend(page: Page) {
        * @throws WebMcpTestkitError if the tool is absent or tool IDs are unsupported.
        */
       async callTool(name: string, input: string, signal: AbortSignal) {
+        if (target) {
+          await assertNativeWebMcpAvailable(page, target)
+        }
+
         const tool = [...tools.values()].find(
           item => item.metadata.name === name,
         )
 
         if (!tool) {
-          await assertNativeWebMcpAvailable(page)
+          if (!target) {
+            await assertNativeWebMcpAvailable(page, target)
+          }
 
           throw new WebMcpTestkitError(
             'TOOL_NOT_FOUND',

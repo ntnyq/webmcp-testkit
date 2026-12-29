@@ -52,7 +52,11 @@ test('registers and executes a tool', async ({ webmcp, expect }) => {
 })
 ```
 
-In application tests, pass `webmcp.registrar` to the application's registration function so tests execute real business logic. See the [cart registration](https://github.com/ntnyq/webmcp-testkit/blob/main/examples/cart.ts) and [cart tests](https://github.com/ntnyq/webmcp-testkit/blob/main/examples/cart.test.ts) for state changes, invalid inputs, unmounting, and concurrent tests. The port exposes only `registerTool`; it is not a complete native `ModelContext` implementation.
+In application tests, pass `webmcp.registrar` to the application's registration function so tests execute real business logic. See the [cart registration](https://github.com/ntnyq/webmcp-testkit/blob/main/examples/cart.ts) and [cart tests](https://github.com/ntnyq/webmcp-testkit/blob/main/examples/cart.test.ts) for state changes, invalid inputs, unmounting, and concurrent tests.
+
+## API targets
+
+Match [eslint-plugin-webmcp](https://webmcp-plugin.ntnyq.dev/targets) with `target` in core, runner setup or `installWebMcp()`. The default `latest` selects `draft-2026-12-24` (`window.toolManager` and `ToolSource`). `chrome-latest` selects `chrome-2026-12-24` with the same APIs. Put registration options on the tool itself in Chromium and in the second argument in the draft. Pin `chrome-2026-12-13` for `document.modelContext`. Pin `draft-2026-12-18` or `draft-2026-12-10` for earlier drafts. Read `kit.target` for the resolved snapshot. Playwright uses `webmcpTarget`. See the [matrix and migration guide](https://webmcp-testkit.ntnyq.dev/guide/targets).
 
 ## Browser tests
 

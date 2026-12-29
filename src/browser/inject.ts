@@ -1,6 +1,12 @@
 import { createDocumentClient, documentByKit } from '../core/documents.js'
 import { WebMcpTestkitError } from '../core/errors.js'
+import type { WebMcpSnapshot } from '../core/targets/profiles.js'
 import { installWebMcp } from './install.js'
+
+/**
+ * Lexical binding supplied by the Playwright init script.
+ */
+declare const webmcpSnapshot: WebMcpSnapshot
 
 /**
  * Keeps abort controllers in the document and returns only serializable data.
@@ -9,7 +15,7 @@ import { installWebMcp } from './install.js'
  * @throws WebMcpTestkitError if the registration ports are already in use.
  */
 function createDocumentBridge(key: symbol) {
-  const kit = installWebMcp()
+  const kit = installWebMcp({ target: webmcpSnapshot })
   const callControllers = new Map<string, AbortController>()
 
   return {

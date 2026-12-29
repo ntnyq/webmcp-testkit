@@ -8,7 +8,7 @@ const controller=new AbortController()
 function register(name,execute){
   const description='Cart '+name
   return window.toolManager.registerTool({
-    name,description,inputSchema:schema,outputSchema:schema,
+    name,
     naturalLanguageProperties:{description,inputSchema:schema,outputSchema:schema},
     execute,
   },{signal:controller.signal})
@@ -160,7 +160,7 @@ test('uses the selected registration API', async ({
   webmcpMode,
 }) => {
   const injected = await page.evaluate(() =>
-    Object.hasOwn(navigator, 'modelContext'),
+    Object.hasOwn(window, 'ToolSource'),
   )
 
   expect(injected).toBe(webmcpMode === 'injected')
@@ -196,10 +196,11 @@ test('does not fall back to injection when the API is unavailable', async ({
       await page.evaluate(() => Object.hasOwn(navigator, 'modelContext')),
     ).toBe(false)
   } else {
-    await page.evaluate(
-      `navigator.modelContext.registerTool({name:'legacy',description:'Legacy',execute:()=>true})`,
-    )
-    expect((await webmcp.callTool('legacy')).value).toBe(true)
+    expect(
+      await page.evaluate(
+        () => 'modelContext' in navigator || 'modelContext' in document,
+      ),
+    ).toBe(false)
   }
 })
 

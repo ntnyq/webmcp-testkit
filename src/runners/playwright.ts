@@ -8,6 +8,8 @@ import { isRecord, serializeJson } from '../core/json.js'
 import { createManifest } from '../core/manifest.js'
 import { assertTimeout, readCallOptions } from '../core/options.js'
 import { parseOrigins } from '../core/origins.js'
+import { resolveTarget } from '../core/targets/profiles.js'
+import type { WebMcpTarget } from '../core/targets/profiles.js'
 import type {
   CallToolOptions,
   ToolCallResult,
@@ -427,6 +429,7 @@ function frameLifetime(frame: Frame, parent: AbortSignal) {
  * Binds one backend to a page until closure or fixture teardown.
  * @param page - Fixture page.
  * @param mode - Selected backend, fixed for this test.
+ * @param target - Emulated snapshot or optional native capability requirement.
  * @param use - Playwright test body.
  * @returns A promise that settles after the backend is released.
  * @throws WebMcpTestkitError for an unknown mode or calls pending at teardown.
@@ -434,6 +437,7 @@ function frameLifetime(frame: Frame, parent: AbortSignal) {
 async function runWebMcpFixture(
   page: Page,
   mode: WebMcpMode,
+  target: WebMcpTarget | undefined,
   use: (kit: PlaywrightWebMcp) => Promise<void>,
 ) {
   if (!['native', 'injected'].includes(mode)) {
@@ -442,8 +446,11 @@ async function runWebMcpFixture(
 
   const backend =
     mode === 'native'
-      ? await connectNativeBackend(page)
-      : await connectInjectedBackend(page)
+      ? await connectNativeBackend(
+          page,
+          target === undefined ? undefined : resolveTarget(target),
+        )
+      : await connectInjectedBackend(page, resolveTarget(target))
   const lifetime = new AbortController()
   const pending = new Set<Promise<ToolCallResult>>()
 
@@ -515,6 +522,10 @@ async function runWebMcpFixture(
  */
 export const test = baseTest.extend<{
   /**
+   * Inject this contract or require its native methods. Omit for native auto-detection.
+   */
+  webmcpTarget: WebMcpTarget | undefined
+  /**
    * Backend selected before the fixture connects to the page.
    * @default 'injected'
    */
@@ -524,6 +535,7 @@ export const test = baseTest.extend<{
    */
   webmcp: PlaywrightWebMcp
 }>({
+  webmcpTarget: [undefined, { option: true }],
   webmcpMode: ['injected', { option: true }],
   /**
    * Installs the selected backend for the duration of a test.
@@ -531,7 +543,7 @@ export const test = baseTest.extend<{
    * @param use - Runs the test with the page client.
    * @returns A promise that settles after fixture teardown.
    */
-  async webmcp({ page, webmcpMode }, use) {
-    return runWebMcpFixture(page, webmcpMode, use)
+  async webmcp({ page, webmcpMode, webmcpTarget }, use) {
+    return runWebMcpFixture(page, webmcpMode, webmcpTarget, use)
   },
 })

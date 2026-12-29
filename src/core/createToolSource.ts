@@ -2,12 +2,17 @@ import { detachListener, isolateSignal } from './options.js'
 import type { Tool, ToolMetadata, ToolSource } from './types.js'
 
 /**
+ * Private update operation shared only by the source and its observer.
+ */
+const publish = Symbol('publish')
+
+/**
  * One in-memory observer. A new snapshot replaces the previous array only
  * when registration identities change, including same-name replacements.
  */
-class RegistrySource extends EventTarget implements ToolSource {
-  #tools: readonly Tool[] = Object.freeze([])
-  #handler: ToolSource['onchange'] = null
+export class RegistrySource<Handle = Tool> extends EventTarget {
+  #tools: readonly Handle[] = Object.freeze([])
+  #handler: ToolSource<Handle>['onchange'] = null
 
   // Keep the property listener independent of addEventListener registrations
   // even when both APIs receive the same function.
@@ -33,7 +38,7 @@ class RegistrySource extends EventTarget implements ToolSource {
    * Updates the property listener.
    * @param handler - Callback for changes, or null to detach it.
    */
-  set onchange(handler: ToolSource['onchange']) {
+  set onchange(handler: ToolSource<Handle>['onchange']) {
     this.#handler = handler
 
     if (handler) {
@@ -47,7 +52,7 @@ class RegistrySource extends EventTarget implements ToolSource {
    * Publishes a new array without mutating snapshots held by earlier readers.
    * @param tools - Fresh handles in discovery order, frozen as one array.
    */
-  replaceTools(tools: Tool[]) {
+  [publish](tools: Handle[]) {
     this.#tools = Object.freeze(tools)
   }
 }
@@ -57,17 +62,17 @@ class RegistrySource extends EventTarget implements ToolSource {
  * @param observers - Active observers owned by the kit.
  * @param snapshot - Sorted private metadata references identifying registrations.
  * @param expose - Makes an independent public tool bound to one registration.
- * @param owner - Lifetime of this observer alone.
+ * @param settings - Instance receiving snapshots and its lifetime signal.
  * @returns A source that queues a final change on abort if tools were visible.
  */
-export function createToolSource(
+export function createToolSource<Handle>(
   observers: Set<(disposed: boolean) => void>,
   snapshot: () => readonly ToolMetadata[],
-  expose: (metadata: ToolMetadata) => Tool,
-  owner?: AbortSignal,
-): ToolSource {
+  expose: (metadata: ToolMetadata) => Handle,
+  settings: { source: RegistrySource<Handle>; owner: AbortSignal | undefined },
+) {
+  const { source, owner } = settings
   const signal = isolateSignal(owner)
-  const source = new RegistrySource()
   let previous: readonly ToolMetadata[] = []
   let queued = false
 
@@ -91,7 +96,7 @@ export function createToolSource(
     }
 
     previous = current
-    source.replaceTools(current.map(expose))
+    source[publish](current.map(expose))
     source.dispatchEvent(new Event('change'))
   }
 
@@ -104,7 +109,7 @@ export function createToolSource(
     detachListener(signal, onAbort)
 
     previous = []
-    source.replaceTools([])
+    source[publish]([])
   }
 
   /**

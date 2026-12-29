@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Frame, JSHandle, Page } from '@playwright/test'
 import { WebMcpTestkitError } from '../core/errors.js'
+import type { WebMcpSnapshot } from '../core/targets/profiles.js'
 import type { DocumentBridge, FrameAccess } from './inject.js'
 
 /**
@@ -83,14 +84,22 @@ async function invokeInjectedTool(
 /**
  * Installs the same bundle now and before scripts in subsequent documents.
  * @param page - Page owned by the fixture.
+ * @param target - Resolved snapshot for the initial page and subsequent documents.
  * @returns A backend whose disposal also removes the initialization script.
  * @throws Error if the bundle cannot be read or installed.
  */
-export async function connectInjectedBackend(page: Page) {
-  const content = readFileSync(
+export async function connectInjectedBackend(
+  page: Page,
+  target: WebMcpSnapshot,
+) {
+  const bundle = readFileSync(
     new URL('./browser/inject.iife.js', import.meta.url),
     'utf8',
   )
+  // Keep the resolved snapshot local to each document's init script.
+  const content = `((webmcpSnapshot)=>{
+${bundle}
+})(${JSON.stringify(target)})`
   const script = await page.addInitScript({ content })
 
   try {

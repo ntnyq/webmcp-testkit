@@ -44,7 +44,7 @@ Each kit owns a history and a pending-call map. `createHistory` assigns increasi
 
 Invocation cancellation and registration cancellation are independent. A race between execution and cancellation resolves one caller outcome. Both branches have rejection handlers. After cancellation, execution checks the signal before serializing a late result, so cancelled output cannot introduce additional serialization side effects. Cancellation cannot undo callback side effects or forcibly terminate ignored asynchronous work.
 
-Both `registrar` and `toolManager` use the same registry. It normalizes flat definitions and [agent-facing WebMCP definitions](https://webmachinelearning.github.io/webmcp/#dictdef-toolmanagertool) to flat `ToolMetadata` snapshots. Nested definitions require both schemas. Cross-document tools without natural language properties are outside this JSON executor.
+The [target profiles](../guide/targets) in `src/core/targets/` map aliases to dated snapshots. Protocol receivers and `registrar` share registration identities, validators and history. Only protocol calls apply snapshot-specific result and error conversions.
 
 The executor validates the parsed output before marking a call successful. An output mismatch records `INVALID_OUTPUT` with issues on the error. The kit option `validateOutput: false` skips this step while preserving compilation, discovery and serialization.
 
@@ -89,7 +89,7 @@ The suite covers application state changes, schema failures before side effects,
 
 ## Browser ownership
 
-The [Playwright fixture](../guide/browser) shares no registry across pages. In injected mode a standalone bundle installs the two registration ports and owns the current document’s controllers. The host uses a document-bound handle to cancel only the intended call. Native mode uses a separate Chromium CDP session, filters registrations by main frame and dispatches once by registration ID. Both modes expose JSON objects as input and return the decoded result alongside its JSON text.
+The [Playwright fixture](../guide/browser) shares no registry across pages. In injected mode a standalone bundle installs the selected APIs and owns the current document’s controllers. The host uses a document-bound handle to cancel only the intended call. Native mode uses a separate Chromium CDP session, filters registrations by main frame and dispatches once by registration ID. Both modes expose JSON objects as input and return the decoded result alongside its JSON text.
 
 ## Form and document lifetimes
 

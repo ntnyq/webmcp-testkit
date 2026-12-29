@@ -1,3 +1,12 @@
+import type { WebMcpSnapshot, WebMcpTarget } from './targets/profiles.js'
+import type {
+  ModelContext,
+  ChromeToolManager,
+  DiscoveryContext,
+  SourceToolManager,
+  SplitToolManager,
+} from './targets/types.js'
+
 /**
  * Declared impact on state, with `unknown` for an unspecified effect.
  */
@@ -39,6 +48,10 @@ export interface ToolAnnotations {
    * Indicates that execution may have significant side effects.
    */
   consequentialHint?: boolean
+  /**
+   * Marks a debugging tool on boolean-annotation targets.
+   */
+  debugging?: boolean
 }
 
 /**
@@ -51,7 +64,8 @@ export interface ToolMetadata {
    */
   name: string
   /**
-   * Description of the tool that must contain non-whitespace text.
+   * Supplied descriptions require non-whitespace text. Discovery uses an empty
+   * string for registrations without natural language properties.
    */
   description: string
   /**
@@ -128,7 +142,7 @@ export interface ToolManagerTool {
   /**
    * Description, schemas and optional hints exposed by listTools().
    */
-  naturalLanguageProperties: NaturalLanguageProperties
+  naturalLanguageProperties?: NaturalLanguageProperties | undefined
   /**
    * Receives the validated input and call signal as in ToolDefinition.execute.
    * @param input - Validated JSON copy of the caller’s input.
@@ -222,7 +236,7 @@ export interface ToolManagerPort {
    *
    * const kit = createWebMcpTestkit({ validator: createAjvValidator() })
    *
-   * await kit.toolManager.registerTool({
+   * await kit.registrar.registerTool({
    *   name: 'ping',
    *   naturalLanguageProperties: {
    *     description: 'Check connectivity',
@@ -416,6 +430,11 @@ export type MockToolOptions = ToolMetadata & { delayMs?: number } & (
  */
 export interface WebMcpTestkitOptions {
   /**
+   * Protocol snapshot or locally resolved alias.
+   * @default 'latest'
+   */
+  target?: WebMcpTarget
+  /**
    * Simulated document origin for cross-kit discovery. Omit for local use.
    */
   origin?: string
@@ -511,16 +530,16 @@ export interface Tool extends Readonly<ToolMetadata> {
 /**
  * Local EventTarget that publishes sorted tool snapshots on change.
  */
-export interface ToolSource extends EventTarget {
+export interface ToolSource<Handle = Tool> extends EventTarget {
   /**
    * Frozen array, initially empty. Updates arrive in microtasks.
    */
-  readonly tools: readonly Tool[]
+  readonly tools: readonly Handle[]
   /**
    * Receives the same change events as addEventListener('change', listener).
    * @default null
    */
-  onchange: ((this: ToolSource, event: Event) => void) | null
+  onchange: ((this: ToolSource<Handle>, event: Event) => void) | null
 }
 
 /**
@@ -539,7 +558,7 @@ export interface ToolManager extends ToolManagerPort {
    * import { createAjvValidator } from 'webmcp-testkit/ajv'
    *
    * const kit = createWebMcpTestkit({ validator: createAjvValidator() })
-   * kit.toolManager.waitForToolsUntil(Promise.resolve())
+   * kit.registrar.waitForToolsUntil(Promise.resolve())
    * await kit.waitForToolsReady() // No outstanding initialization
    * kit.dispose()
    * ```
@@ -645,9 +664,17 @@ export interface WebMcpTestkit extends ToolDiscovery {
    */
   registrar: ToolManager
   /**
-   * Alias of registrar accepting both nested and flat tool definitions.
+   * Dated snapshot after resolving aliases.
    */
-  toolManager: ToolManager
+  readonly target: WebMcpSnapshot
+  /**
+   * Window registration receiver on manager targets.
+   */
+  toolManager?: ChromeToolManager | SourceToolManager | SplitToolManager
+  /**
+   * Document discovery receiver on targets before ToolSource.
+   */
+  modelContext?: ModelContext | DiscoveryContext
   /**
    * Lists current registrations without exposing callbacks.
    * @returns Detached metadata sorted by tool name.

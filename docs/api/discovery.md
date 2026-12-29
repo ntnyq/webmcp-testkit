@@ -16,7 +16,7 @@ test('product lookup lifecycle', async ({ webmcp, expect }) => {
 
   const found = webmcp.waitForTool('lookup')
   const setup = Promise.resolve().then(() =>
-    webmcp.toolManager.registerTool(
+    webmcp.registrar.registerTool(
       createMockTool({
         name: 'lookup',
         description: 'Look up a product',
@@ -25,7 +25,7 @@ test('product lookup lifecycle', async ({ webmcp, expect }) => {
       { signal: lifetime.signal },
     ),
   )
-  webmcp.toolManager.waitForToolsUntil(setup)
+  webmcp.registrar.waitForToolsUntil(setup)
   await webmcp.waitForToolsReady()
   await setup
   const tool = await found
@@ -49,7 +49,7 @@ test('product lookup lifecycle', async ({ webmcp, expect }) => {
 
 `waitForTool(name)` resolves with a handle when the name exists. `waitForToolRemoval(name)` resolves when it is absent. Both check the registry immediately and on each change, so they can observe intermediate states within a batch.
 
-`toolManager.waitForToolsUntil(promise)` and its alias `webmcp.waitForToolsUntil(promise)` return immediately. Each call delays readiness until the promise fulfills, rejects, or reaches the kit's `timeoutMs` (default 1,000 ms). Discovery and execution remain available. `waitForToolsReady()` resolves once all holds have ended, including holds added while waiting. Await the original promise separately to check initialization errors.
+`registrar.waitForToolsUntil(promise)` and its alias `webmcp.waitForToolsUntil(promise)` return immediately. Each call delays readiness until the promise fulfills, rejects, or reaches the kit's `timeoutMs` (default 1,000 ms). Discovery and execution remain available. `waitForToolsReady()` resolves once all holds have ended, including holds added while waiting. Await the original promise separately to check initialization errors.
 
 All three wait helpers accept a final `{ signal, timeoutMs }` argument. The timeout defaults to the kit timeout. Aborting or timing out a wait rejects it with `ABORTED` or `TIMED_OUT` and leaves initialization running. A wait never adds call history or affects `assertIdle()`.
 

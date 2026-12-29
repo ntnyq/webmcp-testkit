@@ -9,7 +9,7 @@
 | `assertIdle()`                                    | 存在 pending 调用时抛出包含工具名和调用 ID 的诊断错误。                  |
 | `dispose()`                                       | 注销工具、取消 pending 调用并永久关闭实例；可重复调用。                  |
 
-工具名由 1 至 128 个 ASCII 字母、数字、下划线、点或连字符组成。描述必须包含非空白字符。
+工具名由 1 至 128 个 ASCII 字母、数字、下划线、点或连字符组成。提供描述时必须包含非空白字符。
 
 ```ts
 const registration = new AbortController()

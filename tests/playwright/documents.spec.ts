@@ -4,7 +4,7 @@ test.beforeEach(async ({ page, webmcp }) => {
   await page.route('https://shop.test/**', route =>
     route.fulfill({
       contentType: 'text/html',
-      body: `<script>if (window !== top) toolManager.registerTool({name:'local',description:'Local',execute:()=>4})</script>`,
+      body: `<script>if (window !== top) toolManager.registerTool({name:'local',naturalLanguageProperties:{description:'Local',inputSchema:{},outputSchema:{}}, execute:()=>4})</script>`,
     }),
   )
   await page.goto('https://shop.test/')
@@ -42,7 +42,7 @@ test.describe('injected frames', () => {
         contentType: 'text/html',
         body: `<script>
     for (const name of ['public','private']) toolManager.registerTool({
-      name, description:name, execute:()=>name
+      name, naturalLanguageProperties:{description:name,inputSchema:{},outputSchema:{}}, execute:()=>name
     },{exposedToOrigins:name==='public'?['https://shop.test']:[]})
   </script>`,
       }),

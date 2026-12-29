@@ -1,6 +1,8 @@
 # Tool definitions and annotations
 
-`webmcp.toolManager` and `webmcp.registrar` share one registration port. Both accept flat `ToolDefinition` objects and the agent-facing [WebMCP draft](https://webmachinelearning.github.io/webmcp/#dictdef-toolmanagertool) form shown below. Existing applications can keep injecting `RegistrarPort`. Use `ToolManagerPort` for both forms.
+Use `webmcp.registrar` for flat or nested fixtures on any [target](../guide/targets). The protocol receivers enforce the selected layout. The example uses `latest`.
+
+On `chrome-latest`, `toolManager.registerTool` reads [registration options](../guide/targets) from the tool itself. The default draft and the shared `webmcp.registrar.registerTool` helper take the signal and origin list as a second argument.
 
 A flat definition requires `name`, `description` and `execute`. Both schemas are optional. In a `ToolManagerTool`, keep `name` and `execute` at the top level and put all metadata in `naturalLanguageProperties`. These properties require `description`, `inputSchema` and `outputSchema`. Both forms support optional `title` and `annotations`.
 

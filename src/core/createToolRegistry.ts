@@ -2,6 +2,7 @@ import { WebMcpTestkitError } from './errors.js'
 import { cloneJson, isRecord } from './json.js'
 import { assertSignal, detachListener, isolateSignal } from './options.js'
 import { parseOrigins } from './origins.js'
+import type { WebMcpProfile } from './targets/profiles.js'
 import type {
   RegisterToolOptions,
   SchemaValidator,
@@ -53,9 +54,27 @@ const RE_TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/u
  */
 function readToolProperties(tool: ToolDefinition | ToolManagerTool) {
   const nested = 'naturalLanguageProperties' in tool
-  const properties = nested ? tool.naturalLanguageProperties : tool
+  let properties: Omit<ToolMetadata, 'name'> | undefined
 
-  if (!isRecord(properties)) {
+  if (nested) {
+    properties = tool.naturalLanguageProperties
+  } else if ('description' in tool) {
+    properties = tool
+  }
+
+  // Tools without agent metadata still participate in document discovery.
+  if (properties === undefined) {
+    return {
+      nested: false,
+      properties: { description: '' } as Omit<ToolMetadata, 'name'>,
+    }
+  }
+
+  if (
+    !isRecord(properties)
+    || typeof properties.description !== 'string'
+    || !properties.description.trim()
+  ) {
     throw new WebMcpTestkitError(
       'INVALID_TOOL',
       'Invalid natural language properties',
@@ -71,11 +90,13 @@ function readToolProperties(tool: ToolDefinition | ToolManagerTool) {
 /**
  * Checks required fields and captures the callback before schema compilation.
  * @param tool - Unchecked registration supplied by the caller.
+ * @param vocabulary - Optional protocol restriction on annotation keys.
  * @returns Checked fields and the source properties for schema capture.
  * @throws WebMcpTestkitError with INVALID_TOOL for malformed definitions.
  */
 function captureTool(
   tool: ToolDefinition | ToolManagerTool | null | undefined,
+  vocabulary?: WebMcpProfile['annotations'],
 ) {
   if (tool == null || typeof tool !== 'object') {
     throw new WebMcpTestkitError('INVALID_TOOL', 'Expected a tool definition')
@@ -88,8 +109,6 @@ function captureTool(
   if (
     typeof name !== 'string'
     || !RE_TOOL_NAME.test(name)
-    || typeof description !== 'string'
-    || description.trim().length === 0
     || typeof execute !== 'function'
     || (title !== undefined && typeof title !== 'string')
   ) {
@@ -99,7 +118,7 @@ function captureTool(
     )
   }
 
-  const annotations = captureAnnotations(properties.annotations)
+  const annotations = captureAnnotations(properties.annotations, vocabulary)
 
   return {
     name,
@@ -122,12 +141,26 @@ const ANNOTATION_VALUES = new Map<string, string[]>([
 ])
 
 /**
+ * Boolean hints accepted before the enum vocabulary was introduced.
+ */
+const BOOLEAN_HINTS = new Set([
+  'readOnlyHint',
+  'untrustedContentHint',
+  'consequentialHint',
+  'debugging',
+])
+
+/**
  * Checks draft enums and preserves legacy boolean hints.
  * @param annotations - Optional hints from the definition.
+ * @param vocabulary - Enforce one protocol vocabulary, or accept both for fixtures.
  * @returns A shallow snapshot, or undefined when annotations are absent.
  * @throws WebMcpTestkitError with INVALID_TOOL for an invalid hint.
  */
-function captureAnnotations(annotations: ToolDefinition['annotations']) {
+function captureAnnotations(
+  annotations: ToolDefinition['annotations'],
+  vocabulary?: WebMcpProfile['annotations'],
+) {
   if (annotations === undefined) {
     return undefined
   }
@@ -136,6 +169,14 @@ function captureAnnotations(annotations: ToolDefinition['annotations']) {
     const snapshot = { ...annotations }
 
     const valid = Object.entries(snapshot).every(([key, hint]) => {
+      if (vocabulary === 'enum' && !ANNOTATION_VALUES.has(key)) {
+        return false
+      }
+
+      if (vocabulary === 'boolean' && !BOOLEAN_HINTS.has(key)) {
+        return false
+      }
+
       if (hint === undefined) {
         return true
       }
@@ -331,15 +372,17 @@ export function createToolRegistry(
    * Registers the tool only after both schema checks have compiled.
    * @param tool - Flat or nested tool definition.
    * @param options - Optional signal controlling this registration.
+   * @param vocabulary - Restrict protocol registrations while capturing hints once.
    * @returns A promise that rejects if validation or registration fails.
    */
   // oxlint-disable-next-line require-await -- Registration failures must reject a promise.
   async function registerTool(
     tool: ToolDefinition | ToolManagerTool,
     options: RegisterToolOptions = {},
+    vocabulary?: WebMcpProfile['annotations'],
   ) {
     assertOpen()
-    const captured = captureTool(tool)
+    const captured = captureTool(tool, vocabulary)
     const { name } = captured
     const { signal } = options
     const exposedToOrigins = parseOrigins(options.exposedToOrigins)

@@ -46,6 +46,10 @@ test('注册、校验和调用工具', async ({ webmcp, expect }) => {
 
 实际应用中，把 `webmcp.registrar` 注入业务注册函数，让测试调用真实业务逻辑。参见[购物车注册示例](https://github.com/ntnyq/webmcp-testkit/blob/main/examples/cart.ts)和[购物车测试](https://github.com/ntnyq/webmcp-testkit/blob/main/examples/cart.test.ts)，包括输入校验、状态变化、组件卸载和同名工具并发隔离。
 
+## API 版本
+
+核心包、测试框架初始化选项和 `installWebMcp()` 均可通过 `target` 选择与 [eslint-plugin-webmcp](https://webmcp-plugin.ntnyq.dev/targets) 一致的快照。默认 `latest` 对应 `draft-2026-12-24`，使用 `window.toolManager` 和 `ToolSource`。`chrome-latest` 对应 `chrome-2026-12-24`，使用相同的接口。Chrome 将注册选项放在工具定义顶层，草案通过第二个参数传入。需要 `document.modelContext` 时可固定为 `chrome-2026-12-13`。较早的草案可固定为 `draft-2026-12-18` 或 `draft-2026-12-10`。通过 `kit.target` 查看实际快照。Playwright 使用 `webmcpTarget`。详见[版本矩阵与迁移指南](https://webmcp-testkit.ntnyq.dev/zh/guide/targets)。
+
 ## 浏览器测试
 
 安装 `@playwright/test@1.66.1` 并运行 `pnpm exec playwright install chromium`。从 `webmcp-testkit/playwright` 导入 `test` 和 `expect`。`webmcp` 夹具默认在导航前注入注册表。执行原生工具时，设置 `webmcpMode: 'native'` 并按[浏览器指南](https://webmcp-testkit.ntnyq.dev/zh/guide/browser)配置 Chromium 启动参数。直接安装时，调用 `webmcp-testkit/browser` 的 `installWebMcp()`，测试结束后释放返回的实例。

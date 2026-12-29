@@ -35,7 +35,7 @@ test('observes sorted snapshots asynchronously without executing callbacks', asy
 
   await Promise.all(
     ['z', 'a'].map(name =>
-      webmcp.toolManager.registerTool(
+      webmcp.registrar.registerTool(
         { ...ping, name },
         { signal: lifetime.signal },
       ),
@@ -71,7 +71,7 @@ test('waits for registration and removal and keeps old handles bound to their re
   source.addEventListener('change', listener)
   const finding = webmcp.waitForTool('ping')
 
-  await webmcp.toolManager.registerTool(ping, { signal: lifetime.signal })
+  await webmcp.registrar.registerTool(ping, { signal: lifetime.signal })
   const handle = await finding
   const [original] = source.tools
 
@@ -133,7 +133,7 @@ test('readiness tracks all holds, including later ones, independently of discove
   const source = webmcp.createToolSource()
 
   await webmcp.waitForToolsReady()
-  webmcp.toolManager.waitForToolsUntil(first.promise)
+  webmcp.registrar.waitForToolsUntil(first.promise)
   const waiting = webmcp.waitForToolsReady().then(ready)
 
   webmcp.waitForToolsUntil(second.promise)
@@ -174,7 +174,7 @@ test('waits clean up timers and listeners on abort, deadline and late settlement
     ).rejects.toMatchObject({ code: 'INVALID_OPTIONS' })
     const hold = Promise.withResolvers<undefined>()
 
-    webmcp.toolManager.waitForToolsUntil(hold.promise)
+    webmcp.registrar.waitForToolsUntil(hold.promise)
     const deadline = expect(
       webmcp.waitForToolsReady({ timeoutMs: 5 }),
     ).rejects.toMatchObject({ code: 'TIMED_OUT' })
@@ -223,9 +223,9 @@ test('disposing rejects outstanding waits and suppresses queued updates', async 
     expect(change).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
     expect(() => webmcp.createToolSource()).toThrow(/disposed/u)
-    expect(() =>
-      webmcp.toolManager.waitForToolsUntil(Promise.resolve()),
-    ).toThrow(/disposed/u)
+    expect(() => webmcp.registrar.waitForToolsUntil(Promise.resolve())).toThrow(
+      /disposed/u,
+    )
     await expect(webmcp.waitForTool('ping')).rejects.toMatchObject({
       code: 'DISPOSED',
     })
