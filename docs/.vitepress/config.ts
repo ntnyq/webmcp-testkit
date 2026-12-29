@@ -5,8 +5,10 @@ export default defineConfig({
   lang: 'en',
   description: 'Test WebMCP tools in memory and in Chromium with Playwright.',
   cleanUrls: true,
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }]],
   sitemap: { hostname: 'https://webmcp-testkit.ntnyq.dev' },
   themeConfig: {
+    logo: '/logo.svg',
     i18nRouting: true,
     socialLinks: [
       { icon: 'github', link: 'https://github.com/ntnyq/webmcp-testkit' },

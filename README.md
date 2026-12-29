@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="./docs/public/logo.svg" width="120" alt="webmcp-testkit" />
+
 # webmcp-testkit
 
 [![CI](https://github.com/ntnyq/webmcp-testkit/actions/workflows/ci.yml/badge.svg)](https://github.com/ntnyq/webmcp-testkit/actions/workflows/ci.yml)
@@ -7,6 +11,8 @@
 Deterministic tests for WebMCP tools: register application callbacks, validate inputs, execute tools, and inspect their lifecycle with Vitest, Jest, Mocha, Node.js, Bun, or Rstest.
 
 [Documentation](https://webmcp-testkit.ntnyq.dev) · [简体中文](./README.zh-CN.md)
+
+</div>
 
 - A separate registry and call history for every test. Vitest, Bun and Rstest support `test.concurrent`, and Node.js supports concurrent subtests.
 - Strict JSON Schema 2020-12 validation for inputs and declared outputs.

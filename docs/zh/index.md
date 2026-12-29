@@ -5,6 +5,9 @@ hero:
   name: webmcp-testkit
   text: 在测试中调用 WebMCP 工具
   tagline: 将工具注册到独立的测试环境，检查返回值、业务状态和调用记录。
+  image:
+    src: /logo.svg
+    alt: webmcp-testkit
   actions:
     - theme: brand
       text: 编写第一个测试

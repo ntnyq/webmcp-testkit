@@ -5,6 +5,9 @@ hero:
   name: webmcp-testkit
   text: Test WebMCP tools in memory and in the browser
   tagline: Register your application tools, call them with JSON inputs, and check the results and side effects in your test runner.
+  image:
+    src: /logo.svg
+    alt: webmcp-testkit
   actions:
     - theme: brand
       text: Get started

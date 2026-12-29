@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="./docs/public/logo.svg" width="120" alt="webmcp-testkit" />
+
 # webmcp-testkit
 
 [![CI](https://github.com/ntnyq/webmcp-testkit/actions/workflows/ci.yml/badge.svg)](https://github.com/ntnyq/webmcp-testkit/actions/workflows/ci.yml)
@@ -7,6 +11,8 @@
 用于 WebMCP 工具的确定性测试包。支持 **Vitest 5**、**Jest 30.5.1+（30.x）**、**Mocha 12**、**Node.js Test Runner**、**Bun 1.5+** 和 **Rstest 1**：每个测试拥有独立的工具注册表和调用记录，可以验证输入和输出契约、业务副作用、取消、超时和卸载行为。
 
 [中文文档](https://webmcp-testkit.ntnyq.dev/zh/) · [English](./README.md)
+
+</div>
 
 ## 安装
 
