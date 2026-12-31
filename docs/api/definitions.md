@@ -2,7 +2,7 @@
 
 Use `webmcp.registrar` for flat or nested fixtures on any [target](../guide/targets). The protocol receivers enforce the selected layout. The example uses `latest`.
 
-On `chrome-latest`, `toolManager.registerTool` reads [registration options](../guide/targets) from the tool itself. The default draft and the shared `webmcp.registrar.registerTool` helper take the signal and origin list as a second argument.
+On `latest` and `chrome-latest`, `toolManager.registerTool` reads [registration options](../guide/targets) from the tool itself. The `draft-2026-12-24` snapshot and the shared `webmcp.registrar.registerTool` helper take the signal and origin list as a second argument. In TypeScript, use `InlineToolManagerTool` for inline options and `ToolManagerTool` for definitions shared across snapshots.
 
 A flat definition requires `name`, `description` and `execute`. Both schemas are optional. In a `ToolManagerTool`, keep `name` and `execute` at the top level and put all metadata in `naturalLanguageProperties`. These properties require `description`, `inputSchema` and `outputSchema`. Both forms support optional `title` and `annotations`.
 

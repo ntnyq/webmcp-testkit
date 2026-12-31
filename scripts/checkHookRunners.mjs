@@ -11,6 +11,25 @@ import {
 import { dirname, join } from 'node:path'
 
 /**
+ * Compile both hook adapters against current and historical registration APIs.
+ */
+const hookTargetChecks = `
+    const ping = { name: 'ping', execute: () => true }
+    const options = { signal: new AbortController().signal }
+    for (const setup of [setupJest, setupMocha]) {
+      const current = setup()()
+      const latest: 'draft-2026-12-29' = current.target
+      current.toolManager.registerTool({ ...ping, ...options })
+      // @ts-expect-error Default hooks require inline options.
+      current.toolManager.registerTool(ping, options)
+      const previous = setup({ target: 'draft-2026-12-24' })()
+      previous.toolManager.registerTool(ping, options)
+      // @ts-expect-error Historical hooks require separate options.
+      previous.toolManager.registerTool({ ...ping, ...options })
+    }
+`
+
+/**
  * Verifies public adapter types and failure cleanup inside packed consumers.
  * @param {string} root - Repository containing installed runner binaries and fixtures.
  * @param {string} temporary - Isolated consumer containing the packed package files.
@@ -39,6 +58,7 @@ export function checkHookRunners(root, temporary) {
     expect.extend(webMcpMatchers)
     const getJest: () => WebMcpTestkit = setupJest({ timeoutMs: 100 })
     const getMocha: () => WebMcpTestkit = setupMocha({ timeoutMs: 100 })
+    ${hookTargetChecks}
     test('typed Jest matcher', () => {
       expect(getJest().listTools()).toHaveTool('tool')
       expect(getJest().listTools()).not.toHaveTool('missing')

@@ -23,6 +23,7 @@ import type {
   ModelContext,
   SplitToolManager,
   SourceToolManager,
+  InlineToolManager,
 } from './types.js'
 
 /**
@@ -149,7 +150,7 @@ function registrationMethods(state: ProtocolContext) {
         )
       }
 
-      // Chromium ignores extra arguments, including a second registration signal.
+      // Single-dictionary receivers ignore extra arguments, including signals.
       const grants = profile.inlineRegistrationOptions ? tool : options
 
       await registry.registerTool(
@@ -556,7 +557,7 @@ export function createProtocol(state: ProtocolContext) {
 
     ports.toolManager = events
       ? (Object.assign(events, methods) satisfies SplitToolManager)
-      : (methods satisfies SourceToolManager)
+      : (methods satisfies SourceToolManager & InlineToolManager)
   }
 
   if (events) {

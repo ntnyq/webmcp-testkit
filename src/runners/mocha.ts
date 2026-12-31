@@ -1,11 +1,14 @@
 import { afterEach, beforeEach } from 'mocha'
-import type { WebMcpSetupOptions, WebMcpTestkit } from '../core/types.js'
+import type { WebMcpTarget } from '../core/targets/profiles.js'
+import type { TargetTestkit } from '../core/targets/types.js'
+import type { WebMcpSetupOptions } from '../core/types.js'
 import { createWebMcpLifecycle } from './shared/createWebMcpLifecycle.js'
 
 export type { WebMcpSetupOptions } from '../core/types.js'
 
 /**
  * Registers per-test Mocha hooks in the current suite without choosing an assertion library.
+ * @template T - Protocol snapshot or alias inferred from the setup options.
  * @param options - Validation, history and default timeout settings.
  * @returns An accessor to call inside a test or a later beforeEach hook.
  *
@@ -25,9 +28,9 @@ export type { WebMcpSetupOptions } from '../core/types.js'
  * })
  * ```
  */
-export function setupWebMcp(
-  options: WebMcpSetupOptions = {},
-): () => WebMcpTestkit {
+export function setupWebMcp<T extends WebMcpTarget = 'latest'>(
+  options: WebMcpSetupOptions<T> = {},
+): () => TargetTestkit<T> {
   const lifecycle = createWebMcpLifecycle(options)
 
   beforeEach(lifecycle.beforeEach)

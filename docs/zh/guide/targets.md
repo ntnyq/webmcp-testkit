@@ -4,7 +4,8 @@
 
 | 快照                                                                                                                                                                                           | 注册与就绪              | 发现                               | 执行                                      | 返回值                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------- | ----------------------------------------- | ---------------------------------- |
-| [`draft-2026-12-24`](https://github.com/webmachinelearning/webmcp/blob/33c77fa7c2a20c1fec95dfae0eb287041d5b7980/index.bs) (`latest`)                                                           | `window.toolManager`    | `new ToolSource(window).tools`     | `tool.execute()`                          | JSON 值                            |
+| [`draft-2026-12-29`](https://github.com/webmachinelearning/webmcp/blob/3fc5d8c627b0d97cdc3ef4bba6110aa69487b97e/index.bs) (`latest`)                                                           | `window.toolManager`    | `new ToolSource(window).tools`     | `tool.execute()`                          | JSON 值                            |
+| [`draft-2026-12-24`](https://github.com/webmachinelearning/webmcp/blob/33c77fa7c2a20c1fec95dfae0eb287041d5b7980/index.bs)                                                                      | `window.toolManager`    | `new ToolSource(window).tools`     | `tool.execute()`                          | JSON 值                            |
 | [`draft-2026-12-18`](https://github.com/webmachinelearning/webmcp/blob/2821e35d9e03ddd9185f8eaf8bb76c76a316d9fc/index.bs)                                                                      | `window.toolManager`    | `document.modelContext.getTools()` | `tool.execute()`                          | JSON 文本                          |
 | [`draft-2026-12-10`](https://github.com/webmachinelearning/webmcp/blob/1fb314bc5a3c1acdacc9ee43791354432b897941/index.bs)                                                                      | `document.modelContext` | `document.modelContext.getTools()` | `document.modelContext.executeTool(tool)` | JSON 文本                          |
 | [`chrome-2026-12-24`](https://github.com/chromium/chromium/blob/ca2a7079c95c81fded0ab5384ff8dc8e03cfcc89/third_party/blink/renderer/core/script_tools/tool_manager_tool.idl) (`chrome-latest`) | `window.toolManager`    | `new ToolSource(window).tools`     | `tool.execute()`                          | JSON 值                            |
@@ -13,6 +14,8 @@
 ## 选择快照
 
 在 `createWebMcpTestkit`、`installWebMcp` 或 Vitest、Jest、Mocha、Node.js、Bun、Rstest 的初始化选项中传入 `target`。通过 `kit.target` 读取解析后的日期快照。核心包通过 `kit.modelContext` 和 `kit.toolManager` 提供表中对应的接口，只暴露所选版本支持的入口。
+
+六个测试框架适配器均根据 `target` 推导工具注册接口。省略该选项时，TypeScript 使用 `latest` 的单参数签名。若运行时才确定版本，可先判断 `kit.target`，再调用对应接口。
 
 ```ts
 import { createWebMcpTestkit } from 'webmcp-testkit'
@@ -39,9 +42,9 @@ try {
 
 [Playwright](../guide/browser) 使用 `test.use({ webmcpMode: 'injected', webmcpTarget: 'chrome-latest' })`。可为每个目标配置独立项目，复用同一组应用测试。原生模式直接使用 Chromium。省略 `webmcpTarget` 时自动检测，显式设置时会在操作文档时检查所需方法。缺少方法会触发 `INVALID_OPTIONS`。Chrome 快照对应固定的开发版本，与本机浏览器版本独立。
 
-## 12 月 24 日快照的注册选项
+## 注册选项迁移
 
-`chrome-latest` 从工具定义顶层读取 `signal`、`exposedToOrigins` 和 `composedUnderAncestorOrigins`。JavaScript 传入的第二个参数会被忽略，其中的信号无法注销工具，来源列表也不会授予访问权限。TypeScript 的 `ChromeToolManager` 只接受一个参数。`latest` 仍通过第二个参数传入注册选项。
+在 `latest` 和 `chrome-latest` 下，`toolManager.registerTool()` 从工具定义顶层读取 `signal`、`exposedToOrigins` 和 `composedUnderAncestorOrigins`。TypeScript 只接受一个参数。JavaScript 会忽略第二个参数，其中的信号无法注销工具，来源列表也不会授予访问权限。固定为 `draft-2026-12-24` 可继续使用双参数调用。
 
 下面两个实例分别注册同一个工具。调用 `abort()` 后，两边的注册都被移除。
 
@@ -50,8 +53,8 @@ import { createWebMcpTestkit } from 'webmcp-testkit'
 import { createAjvValidator } from 'webmcp-testkit/ajv'
 
 const validator = createAjvValidator()
-const chrome = createWebMcpTestkit({ target: 'chrome-latest', validator })
-const draft = createWebMcpTestkit({ target: 'latest', validator })
+const current = createWebMcpTestkit({ target: 'latest', validator })
+const previous = createWebMcpTestkit({ target: 'draft-2026-12-24', validator })
 const controller = new AbortController()
 const tool = { name: 'count', execute: () => 2 }
 const options = {
@@ -59,12 +62,12 @@ const options = {
   exposedToOrigins: ['https://shop.test'],
 }
 try {
-  await chrome.toolManager.registerTool({ ...tool, ...options })
-  await draft.toolManager.registerTool(tool, options)
+  await current.toolManager.registerTool({ ...tool, ...options })
+  await previous.toolManager.registerTool(tool, options)
   controller.abort()
 } finally {
-  chrome.dispose()
-  draft.dispose()
+  current.dispose()
+  previous.dispose()
 }
 ```
 
@@ -73,7 +76,7 @@ try {
 1. 将 `navigator.modelContext` 改为表中对应的入口。在同一个对象上调用 `registerTool` 和 `waitForToolsUntil(promise)`。中止注册信号即可移除工具。执行时使用发现接口返回的原始句柄。复制的句柄触发 `TypeError`，已注销或被替换的句柄触发 `NotFoundError`。
 2. 通过文档注册时使用扁平定义，输入和输出 Schema 均可省略。通过管理器注册时，在顶层保留 `name` 和 `execute`。提供 [`naturalLanguageProperties`](../api/definitions) 时，必须包含 `description`、`inputSchema` 和 `outputSchema`。省略该字典时，句柄的描述为空字符串，两个 Schema 均为 `null`。
 3. 12 月 18 日及之前的快照使用 `exposedTo` 和布尔注解 `readOnlyHint`、`untrustedContentHint`、`consequentialHint`、`debugging`。在文档的 `modelContext` 上监听 `toolchange`，在注册入口监听 `toolactivated` 和 `toolcancel`。后两个事件包含 `toolName`。
-4. 12 月 24 日快照使用 `exposedToOrigins` 和枚举注解 `effectHint`、`outputTrustHint`、`audienceHint`。注解字典中省略的字段默认为 `unknown`。在 `ToolSource` 上监听 `change`，每次变更后重新读取冻结的工具数组。数组初始为空，中止信号会停止观察。
+4. 自 12 月 24 日起，各快照使用 `exposedToOrigins` 和枚举注解 `effectHint`、`outputTrustHint`、`audienceHint`。注解字典中省略的字段默认为 `unknown`。在 `ToolSource` 上监听 `change`，每次变更后重新读取冻结的工具数组。数组初始为空，中止信号会停止观察。
 
 ```js
 const controller = new AbortController()
@@ -94,7 +97,7 @@ await window.toolManager.registerTool({
 controller.abort()
 ```
 
-协议调用接受符合 Schema 的 JSON 对象或数组，省略输入时使用 `{}`。返回文本的快照在回调失败时抛出 `OperationError`。两个 12 月 24 日快照均使用 `ToolExecutionError`，在可克隆时将拒绝原因复制到 `cause`，并将未定义的 JSON 结果转换为 `null`。
+协议调用接受符合 Schema 的 JSON 对象或数组，省略输入时使用 `{}`。返回文本的快照在回调失败时抛出 `OperationError`。支持 `ToolSource` 的快照均使用 `ToolExecutionError`，在可克隆时将拒绝原因复制到 `cause`，并将未定义的 JSON 结果转换为 `null`。
 
 ## 通用测试接口与模拟范围
 

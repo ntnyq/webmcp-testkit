@@ -1,7 +1,8 @@
 import type { WebMcpSnapshot, WebMcpTarget } from './targets/profiles.js'
 import type {
   ModelContext,
-  ChromeToolManager,
+  InlineToolManager,
+  WithoutInlineOptions,
   DiscoveryContext,
   SourceToolManager,
   SplitToolManager,
@@ -213,7 +214,7 @@ export interface RegistrarPort {
    * ```
    */
   registerTool: (
-    tool: ToolDefinition,
+    tool: WithoutInlineOptions<ToolDefinition>,
     options?: RegisterToolOptions,
   ) => Promise<void>
 }
@@ -225,7 +226,7 @@ export interface ToolManagerPort {
   /**
    * Registers either a flat definition or one with nested discovery metadata.
    * @param tool - Definition with a unique name and an execution callback.
-   * @param options - Optional registration lifetime signal.
+   * @param options - Registration signal and origin grants, supplied separately.
    * @returns A promise that resolves once the tool is discoverable.
    *
    * @example
@@ -250,7 +251,7 @@ export interface ToolManagerPort {
    * ```
    */
   registerTool: (
-    tool: ToolDefinition | ToolManagerTool,
+    tool: WithoutInlineOptions<ToolDefinition | ToolManagerTool>,
     options?: RegisterToolOptions,
   ) => Promise<void>
 }
@@ -463,8 +464,17 @@ export interface WebMcpTestkitOptions {
 
 /**
  * Test runner setup defaults to strict Ajv validation and a 1,000 ms call timeout.
+ * @template T - Protocol selected by the runner setup.
  */
-export type WebMcpSetupOptions = Partial<WebMcpTestkitOptions>
+export type WebMcpSetupOptions<T extends WebMcpTarget = WebMcpTarget> = Partial<
+  Omit<WebMcpTestkitOptions, 'target'>
+> & {
+  /**
+   * Snapshot or alias that determines the test's protocol receivers.
+   * @default 'latest'
+   */
+  target?: T
+}
 
 /**
  * Provider, origin grants and lifetime of one tool observer.
@@ -670,7 +680,7 @@ export interface WebMcpTestkit extends ToolDiscovery {
   /**
    * Window registration receiver on manager targets.
    */
-  toolManager?: ChromeToolManager | SourceToolManager | SplitToolManager
+  toolManager?: InlineToolManager | SourceToolManager | SplitToolManager
   /**
    * Document discovery receiver on targets before ToolSource.
    */

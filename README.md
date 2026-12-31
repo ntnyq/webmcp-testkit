@@ -62,7 +62,7 @@ In application tests, pass `webmcp.registrar` to the application's registration 
 
 ## API targets
 
-Match [eslint-plugin-webmcp](https://webmcp-plugin.ntnyq.dev/targets) with `target` in core, runner setup or `installWebMcp()`. The default `latest` selects `draft-2026-12-24` (`window.toolManager` and `ToolSource`). `chrome-latest` selects `chrome-2026-12-24` with the same APIs. Put registration options on the tool itself in Chromium and in the second argument in the draft. Pin `chrome-2026-12-13` for `document.modelContext`. Pin `draft-2026-12-18` or `draft-2026-12-10` for earlier drafts. Read `kit.target` for the resolved snapshot. Playwright uses `webmcpTarget`. See the [matrix and migration guide](https://webmcp-testkit.ntnyq.dev/guide/targets).
+Match [eslint-plugin-webmcp](https://webmcp-plugin.ntnyq.dev/targets) with `target` in core, runner setup or `installWebMcp()`. The default `latest` selects `draft-2026-12-29` (`window.toolManager` and `ToolSource`). `chrome-latest` selects `chrome-2026-12-24` with the same APIs. Put registration options on the tool itself for both targets. Pin `draft-2026-12-24` to pass options as a second argument. Pin `chrome-2026-12-13` for `document.modelContext`. Pin `draft-2026-12-18` or `draft-2026-12-10` for earlier drafts. Read `kit.target` for the resolved snapshot. Playwright uses `webmcpTarget`. See the [matrix and migration guide](https://webmcp-testkit.ntnyq.dev/guide/targets).
 
 ## Browser tests
 

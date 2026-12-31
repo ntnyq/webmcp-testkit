@@ -42,8 +42,9 @@ test.describe('injected frames', () => {
         contentType: 'text/html',
         body: `<script>
     for (const name of ['public','private']) toolManager.registerTool({
-      name, naturalLanguageProperties:{description:name,inputSchema:{},outputSchema:{}}, execute:()=>name
-    },{exposedToOrigins:name==='public'?['https://shop.test']:[]})
+      name, naturalLanguageProperties:{description:name,inputSchema:{},outputSchema:{}}, execute:()=>name,
+      exposedToOrigins:name==='public'?['https://shop.test']:[]
+    })
   </script>`,
       }),
     )

@@ -54,7 +54,7 @@ test('注册、校验和调用工具', async ({ webmcp, expect }) => {
 
 ## API 版本
 
-核心包、测试框架初始化选项和 `installWebMcp()` 均可通过 `target` 选择与 [eslint-plugin-webmcp](https://webmcp-plugin.ntnyq.dev/targets) 一致的快照。默认 `latest` 对应 `draft-2026-12-24`，使用 `window.toolManager` 和 `ToolSource`。`chrome-latest` 对应 `chrome-2026-12-24`，使用相同的接口。Chrome 将注册选项放在工具定义顶层，草案通过第二个参数传入。需要 `document.modelContext` 时可固定为 `chrome-2026-12-13`。较早的草案可固定为 `draft-2026-12-18` 或 `draft-2026-12-10`。通过 `kit.target` 查看实际快照。Playwright 使用 `webmcpTarget`。详见[版本矩阵与迁移指南](https://webmcp-testkit.ntnyq.dev/zh/guide/targets)。
+核心包、测试框架初始化选项和 `installWebMcp()` 均可通过 `target` 选择与 [eslint-plugin-webmcp](https://webmcp-plugin.ntnyq.dev/targets) 一致的快照。默认 `latest` 对应 `draft-2026-12-29`，使用 `window.toolManager` 和 `ToolSource`。`chrome-latest` 对应 `chrome-2026-12-24`，使用相同的接口。两个版本均将注册选项放在工具定义顶层。需要通过第二个参数传入选项时，可固定为 `draft-2026-12-24`。需要 `document.modelContext` 时可固定为 `chrome-2026-12-13`。较早的草案可固定为 `draft-2026-12-18` 或 `draft-2026-12-10`。通过 `kit.target` 查看实际快照。Playwright 使用 `webmcpTarget`。详见[版本矩阵与迁移指南](https://webmcp-testkit.ntnyq.dev/zh/guide/targets)。
 
 ## 浏览器测试
 

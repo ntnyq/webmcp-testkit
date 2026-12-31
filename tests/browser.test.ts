@@ -49,6 +49,7 @@ test.each([
   ['chrome-2026-12-13', false, false, true],
   ['draft-2026-12-18', true, false, true],
   ['draft-2026-12-24', true, true, false],
+  ['draft-2026-12-29', true, true, false],
   ['chrome-2026-12-24', true, true, false],
 ] as const)(
   'installs and removes only the %s globals',

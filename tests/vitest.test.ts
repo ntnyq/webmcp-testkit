@@ -1,7 +1,42 @@
 import assert from 'node:assert/strict'
 import { afterAll, describe, expectTypeOf, vi } from 'vitest'
-import type { ToolCallResult, WebMcpTestkit } from 'webmcp-testkit'
+import type {
+  TargetTestkit,
+  ToolCallResult,
+  WebMcpTestkit,
+} from 'webmcp-testkit'
 import { createWebMcpTest, test } from 'webmcp-testkit/vitest'
+
+test('default fixtures read inline registration signals', async ({
+  webmcp,
+  expect,
+}) => {
+  const controller = new AbortController()
+
+  await webmcp.toolManager.registerTool({
+    name: 'ping',
+    execute: () => 'pong',
+    signal: controller.signal,
+  })
+  expect(webmcp.listTools()).toHaveTool('ping')
+  controller.abort()
+  expect(webmcp.listTools()).toEqual([])
+})
+
+createWebMcpTest({ target: 'draft-2026-12-24' })(
+  'pinned fixtures read separate registration signals',
+  async ({ webmcp, expect }) => {
+    const controller = new AbortController()
+
+    await webmcp.toolManager.registerTool(
+      { name: 'ping', execute: () => 'pong' },
+      { signal: controller.signal },
+    )
+    expect(webmcp.listTools()).toHaveTool('ping')
+    controller.abort()
+    expect(webmcp.listTools()).toEqual([])
+  },
+)
 
 test('fixture owns its registrations', async ({ webmcp, expect }) => {
   expect(webmcp.listTools()).toEqual([])
@@ -62,7 +97,7 @@ const configuredTest = createWebMcpTest({ timeoutMs: 25 })
 configuredTest(
   'configured fixtures honor fake timers and expose typed APIs',
   async ({ webmcp, expect }) => {
-    expectTypeOf(webmcp).toEqualTypeOf<WebMcpTestkit>()
+    expectTypeOf(webmcp).toEqualTypeOf<TargetTestkit<'latest'>>()
     expectTypeOf(webmcp.callTool).returns.toEqualTypeOf<
       Promise<ToolCallResult>
     >()

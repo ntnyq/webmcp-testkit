@@ -12,7 +12,7 @@ export const TARGET_ALIASES = Object.freeze({
   /**
    * Newest supported community draft.
    */
-  latest: 'draft-2026-12-24',
+  latest: 'draft-2026-12-29',
   /**
    * Newest supported Chromium development snapshot.
    */
@@ -100,6 +100,17 @@ const sourceProfile = {
 } as const
 
 /**
+ * The December 29 draft and Chromium read options from ToolManagerTool.
+ */
+const inlineProfile = {
+  ...sourceProfile,
+  /**
+   * Ignore any second argument supplied by JavaScript.
+   */
+  inlineRegistrationOptions: true,
+} as const
+
+/**
  * Fixed protocol contracts.
  */
 export const PROFILES = {
@@ -122,7 +133,11 @@ export const PROFILES = {
   /**
    * Chromium ca2a707 accepts one ToolManagerTool dictionary.
    */
-  'chrome-2026-12-24': { ...sourceProfile, inlineRegistrationOptions: true },
+  'chrome-2026-12-24': inlineProfile,
+  /**
+   * WebMCP #445 merges registration options into the tool dictionary.
+   */
+  'draft-2026-12-29': inlineProfile,
 } as const
 
 /**

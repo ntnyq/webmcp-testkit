@@ -203,16 +203,29 @@ export type SplitToolManager = RegistrationPort<
   & ToolEvents
 
 /**
- * Tool metadata shared by both December 24 receivers.
+ * Tool metadata shared by all ToolSource receivers.
  */
 type SourceDefinition = ManagerDefinition<
   Omit<ToolAnnotations, keyof BooleanHints>
 >
 
 /**
- * Chromium reads the registration lifetime and origin grants from the tool.
+ * Excludes inline options even when a caller passes a previously typed variable.
+ * @template Definition - Metadata accepted by a two-argument registration API.
  */
-export type ChromeToolManager = Pick<ToolManager, 'waitForToolsUntil'> & {
+export type WithoutInlineOptions<Definition> = Definition & {
+  [Key in keyof SourceRegistrationOptions]?: never
+}
+
+/**
+ * Tool dictionary for the December 29 draft and Chromium source snapshot.
+ */
+export type InlineToolManagerTool = SourceDefinition & SourceRegistrationOptions
+
+/**
+ * Registration with lifetime and origin grants on the tool dictionary.
+ */
+export type InlineToolManager = Pick<ToolManager, 'waitForToolsUntil'> & {
   /**
    * Registers a tool until its optional signal aborts.
    * @param tool - Definition with inline registration options.
@@ -229,16 +242,19 @@ export type ChromeToolManager = Pick<ToolManager, 'waitForToolsUntil'> & {
    * kit.dispose()
    * ```
    */
-  registerTool: (
-    tool: SourceDefinition & SourceRegistrationOptions,
-  ) => Promise<void>
+  registerTool: (tool: InlineToolManagerTool) => Promise<void>
 }
 
 /**
- * Window registration on the source-based draft.
+ * Chromium's single-argument registration API.
+ */
+export type ChromeToolManager = InlineToolManager
+
+/**
+ * Window registration on the December 24 draft with separate options.
  */
 export type SourceToolManager = RegistrationPort<
-  SourceDefinition & { [Key in keyof SourceRegistrationOptions]?: never },
+  WithoutInlineOptions<SourceDefinition>,
   SourceRegistrationOptions
 >
 
@@ -251,8 +267,8 @@ type ResolvedTarget<T extends WebMcpTarget> =
 /**
  * Protocol receivers supported by a resolved snapshot.
  */
-type Receivers<T> = T extends 'chrome-2026-12-24'
-  ? { toolManager: ChromeToolManager; modelContext?: never }
+type Receivers<T> = T extends 'chrome-2026-12-24' | 'draft-2026-12-29'
+  ? { toolManager: InlineToolManager; modelContext?: never }
   : T extends 'draft-2026-12-24'
     ? { toolManager: SourceToolManager; modelContext?: never }
     : T extends 'draft-2026-12-18'

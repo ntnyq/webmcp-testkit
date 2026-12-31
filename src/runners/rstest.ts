@@ -1,6 +1,7 @@
 import { test as baseTest } from '@rstest/core'
 import type { TestAPIs } from '@rstest/core'
-import type { WebMcpTestkitOptions } from '../core/types.js'
+import type { WebMcpTarget } from '../core/targets/profiles.js'
+import type { WebMcpSetupOptions } from '../core/types.js'
 import { toolMatchers } from '../matchers/toolMatchers.js'
 import type {
   MatcherCollection,
@@ -13,11 +14,14 @@ export type { WebMcpFixtures } from './shared/createWebMcpFixture.js'
 
 /**
  * Fixture overrides for strict Ajv validation and the 1,000 ms call timeout.
+ * @template T - Protocol selected by the fixture.
  */
-export type RstestWebMcpOptions = Partial<WebMcpTestkitOptions>
+export type RstestWebMcpOptions<T extends WebMcpTarget = WebMcpTarget> =
+  WebMcpSetupOptions<T>
 
 /**
  * Creates a Rstest test API with an isolated fixture and automatic cleanup.
+ * @template T - Protocol snapshot or alias inferred from the setup options.
  * @param options - Validation, history and default timeout settings.
  * @returns An extendable Rstest test API with a webmcp fixture.
  *
@@ -34,10 +38,10 @@ export type RstestWebMcpOptions = Partial<WebMcpTestkitOptions>
  * })
  * ```
  */
-export function createWebMcpTest(
-  options: RstestWebMcpOptions = {},
-): TestAPIs<WebMcpFixtures> {
-  return baseTest.extend<WebMcpFixtures>({
+export function createWebMcpTest<T extends WebMcpTarget = 'latest'>(
+  options: RstestWebMcpOptions<T> = {},
+): TestAPIs<WebMcpFixtures<T>> {
+  return baseTest.extend<WebMcpFixtures<T>>({
     webmcp: createWebMcpFixture(options),
   })
 }

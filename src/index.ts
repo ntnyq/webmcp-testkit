@@ -39,6 +39,8 @@ export { DEFAULT_TARGET, TARGET_ALIASES } from './core/targets/profiles.js'
 export type { WebMcpSnapshot, WebMcpTarget } from './core/targets/profiles.js'
 export type {
   ChromeToolManager,
+  InlineToolManager,
+  InlineToolManagerTool,
   DiscoveryContext,
   DocumentTool,
   DocumentRegistrationOptions,

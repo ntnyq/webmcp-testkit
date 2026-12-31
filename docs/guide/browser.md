@@ -32,7 +32,7 @@ Run `pnpm exec playwright test cart.spec.ts`. Request `webmcp` before navigating
 
 The default `injected` mode installs the in-memory kit in the current page and before application scripts in subsequent documents. The [target](./targets) defaults to `latest`, installing `window.toolManager`, `window.ToolSource` and `window.ToolExecutionError`. Use `test.use({ webmcpTarget: 'chrome-2026-12-13' })` for `document.modelContext`. The bundle includes Ajv. Schema compilation requires a page policy that allows dynamic code generation. Existing browser APIs prevent installation.
 
-Use `webmcpTarget: 'chrome-latest'` in `injected` mode to test the December 24 Chrome snapshot. The cross-origin example below uses the default draft. Move `exposedToOrigins` onto the tool itself for Chrome. Explicitly selecting this snapshot in native mode requires both `ToolSource` and `Tool.prototype.execute`.
+Use `webmcpTarget: 'chrome-latest'` in `injected` mode to test the December 24 Chrome snapshot. The cross-origin example below works on both `latest` and `chrome-latest`. Explicitly selecting this snapshot in native mode requires both `ToolSource` and `Tool.prototype.execute`.
 
 To use Chromium's native registration and execution, put this at file scope before the test.
 
@@ -123,18 +123,16 @@ For a same-origin frame use `await webmcp.forFrame(frame)` in injected mode. Her
 
 ```js
 // https://cart.test
-await window.toolManager.registerTool(
-  {
-    name: 'count',
-    naturalLanguageProperties: {
-      description: 'Cart size',
-      inputSchema: {},
-      outputSchema: { type: 'integer' },
-    },
-    execute: () => 2,
+await window.toolManager.registerTool({
+  name: 'count',
+  exposedToOrigins: ['https://shop.test'],
+  naturalLanguageProperties: {
+    description: 'Cart size',
+    inputSchema: {},
+    outputSchema: { type: 'integer' },
   },
-  { exposedToOrigins: ['https://shop.test'] },
-)
+  execute: () => 2,
+})
 ```
 
 ```ts

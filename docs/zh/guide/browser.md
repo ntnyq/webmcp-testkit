@@ -32,7 +32,7 @@ test('向购物车添加两件商品', async ({ page, webmcp }) => {
 
 默认的 `injected` 模式会在当前页面安装内存测试实例。后续导航时，注入脚本会在应用脚本执行前安装新实例。[目标版本](./targets)默认为 `latest`，安装 `window.toolManager`、`window.ToolSource` 和 `window.ToolExecutionError`。使用 `test.use({ webmcpTarget: 'chrome-2026-12-13' })` 安装 `document.modelContext`。注入包内置 Ajv，编译 Schema 需要页面的内容安全策略允许动态生成代码。已有浏览器接口时，安装会失败。
 
-在 `injected` 模式下设置 `webmcpTarget: 'chrome-latest'` 可测试新版 Chrome。下方的跨来源示例使用默认草案，切换到新版 Chrome 时，请将 `exposedToOrigins` 移至工具定义顶层。原生模式显式选择此快照时要求浏览器提供 `ToolSource` 和 `Tool.prototype.execute`。
+在 `injected` 模式下设置 `webmcpTarget: 'chrome-latest'` 可测试新版 Chrome。下方的跨来源示例适用于 `latest` 和 `chrome-latest`。原生模式显式选择此快照时要求浏览器提供 `ToolSource` 和 `Tool.prototype.execute`。
 
 使用 Chromium 原生注册与执行时，在测试文件顶层加入以下配置。
 
@@ -123,18 +123,16 @@ expect(result.value).toEqual({ query: 'apple' })
 
 ```js
 // https://cart.test
-await window.toolManager.registerTool(
-  {
-    name: 'count',
-    naturalLanguageProperties: {
-      description: 'Cart size',
-      inputSchema: {},
-      outputSchema: { type: 'integer' },
-    },
-    execute: () => 2,
+await window.toolManager.registerTool({
+  name: 'count',
+  exposedToOrigins: ['https://shop.test'],
+  naturalLanguageProperties: {
+    description: 'Cart size',
+    inputSchema: {},
+    outputSchema: { type: 'integer' },
   },
-  { exposedToOrigins: ['https://shop.test'] },
-)
+  execute: () => 2,
+})
 ```
 
 ```ts

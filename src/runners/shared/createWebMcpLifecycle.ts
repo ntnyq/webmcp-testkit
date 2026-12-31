@@ -1,15 +1,20 @@
 import { WebMcpTestkitError } from '../../core/errors.js'
-import type { WebMcpSetupOptions, WebMcpTestkit } from '../../core/types.js'
+import type { WebMcpTarget } from '../../core/targets/profiles.js'
+import type { TargetTestkit } from '../../core/targets/types.js'
+import type { WebMcpSetupOptions } from '../../core/types.js'
 import { createRunnerTestkit } from './createRunnerTestkit.js'
 
 /**
  * Owns one suite's sequential per-test kit, including runner timeout cleanup.
+ * @template T - Protocol snapshot or alias inferred from the setup options.
  * @param options - Default validation, history and timeout settings captured at setup.
  * @returns Hook callbacks and an accessor valid only while a test is active.
  */
-export function createWebMcpLifecycle(options: WebMcpSetupOptions) {
+export function createWebMcpLifecycle<T extends WebMcpTarget>(
+  options: WebMcpSetupOptions<T>,
+) {
   const defaults = { ...options }
-  let activeKit: WebMcpTestkit | undefined
+  let activeKit: TargetTestkit<T> | undefined
 
   /**
    * Allocates one kit for the next sequential test.
@@ -51,7 +56,7 @@ export function createWebMcpLifecycle(options: WebMcpSetupOptions) {
    * @returns The active kit for this suite.
    * @throws WebMcpTestkitError with NO_ACTIVE_TEST outside the test lifetime.
    */
-  function getWebMcp(): WebMcpTestkit {
+  function getWebMcp(): TargetTestkit<T> {
     if (!activeKit) {
       throw new WebMcpTestkitError(
         'NO_ACTIVE_TEST',

@@ -1,6 +1,7 @@
 import { test as baseTest } from 'bun:test'
 import type { TestWithContext } from 'bun:test'
-import type { WebMcpTestkitOptions } from '../core/types.js'
+import type { WebMcpTarget } from '../core/targets/profiles.js'
+import type { WebMcpSetupOptions } from '../core/types.js'
 import { toolMatchers } from '../matchers/toolMatchers.js'
 import type {
   MatcherCollection,
@@ -13,11 +14,14 @@ export type { WebMcpFixtures } from './shared/createWebMcpFixture.js'
 
 /**
  * Fixture overrides for strict Ajv validation and the 1,000 ms call timeout.
+ * @template T - Protocol selected by the fixture.
  */
-export type BunWebMcpOptions = Partial<WebMcpTestkitOptions>
+export type BunWebMcpOptions<T extends WebMcpTarget = WebMcpTarget> =
+  WebMcpSetupOptions<T>
 
 /**
  * Creates a Bun test API with an isolated fixture and automatic cleanup.
+ * @template T - Protocol snapshot or alias inferred from the setup options.
  * @param options - Validation, history and default timeout settings.
  * @returns An extendable Bun test API with a webmcp fixture.
  *
@@ -34,10 +38,10 @@ export type BunWebMcpOptions = Partial<WebMcpTestkitOptions>
  * })
  * ```
  */
-export function createWebMcpTest(
-  options: BunWebMcpOptions = {},
-): TestWithContext<WebMcpFixtures> {
-  return baseTest.extend<WebMcpFixtures>({
+export function createWebMcpTest<T extends WebMcpTarget = 'latest'>(
+  options: BunWebMcpOptions<T> = {},
+): TestWithContext<WebMcpFixtures<T>> {
+  return baseTest.extend<WebMcpFixtures<T>>({
     webmcp: createWebMcpFixture(options),
   })
 }

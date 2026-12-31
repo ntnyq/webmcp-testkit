@@ -146,16 +146,32 @@ try {
       void manifest
       void result
     })
-    import { createMockTool, createWebMcpTestkit, diffToolManifests, type ToolManifest, type ToolManifestDiff, type ToolManifestChange, type Tool, type ToolSource, type ToolCallResult, type ToolManagerTool, type RegistrarPort, type WebMcpTestkit } from 'webmcp-testkit'
+    import { createMockTool, createWebMcpTestkit, diffToolManifests, type ToolManifest, type ToolManifestDiff, type ToolManifestChange, type Tool, type ToolSource, type ToolCallResult, type ToolManagerTool, type InlineToolManagerTool, type RegistrarPort, type WebMcpTestkit } from 'webmcp-testkit'
     import { createAjvValidator } from 'webmcp-testkit/ajv'
     import { test, createWebMcpTest, webMcpMatchers, type WebMcpMatchers } from 'webmcp-testkit/vitest'
     const discoveryOnly: WebMcpMatchers = { toHaveTool: webMcpMatchers.toHaveTool }
     expect.extend(discoveryOnly)
     expect.extend(webMcpMatchers)
     const core = createWebMcpTestkit({ validator: createAjvValidator() })
+    const latest: 'draft-2026-12-29' = core.target
+    const base: ToolManagerTool = ping
+    const current: InlineToolManagerTool = { ...base, ...options }
+    await core.toolManager.registerTool(current)
+    // @ts-expect-error The December 29 draft accepts one dictionary.
     await core.toolManager.registerTool(ping, options)
-    // @ts-expect-error The draft reads options from the second argument.
-    await core.toolManager.registerTool({ ...ping, ...options })
+    const previous = installWebMcp({target: 'draft-2026-12-24'})
+    await previous.toolManager.registerTool(base, options)
+    await core.registrar.registerTool(base, { signal: options.signal })
+    // @ts-expect-error The shared registrar requires separate options even for typed variables.
+    await core.registrar.registerTool(current)
+    // @ts-expect-error Registration signals belong in the second argument.
+    await core.registrar.registerTool({ ...ping, signal: options.signal })
+    // @ts-expect-error Flat fixtures also require separate origin grants.
+    await core.registrar.registerTool({ ...ping, description: 'Ping', exposedToOrigins: options.exposedToOrigins })
+    // @ts-expect-error The December 24 draft requires separate options.
+    await previous.toolManager.registerTool({ ...ping, ...options })
+    previous.dispose()
+    void latest
     const baseline: ToolManifest = core.exportManifest()
     const diff: ToolManifestDiff = diffToolManifests(baseline, core.exportManifest())
     const breaking: ToolManifestChange[] = diff.breaking
@@ -182,6 +198,10 @@ try {
     await core.waitForToolRemoval('absent')
     core.dispose()
     test('typed consumer', async ({ webmcp, expect }) => {
+      const snapshot: 'draft-2026-12-29' = webmcp.target
+      await webmcp.toolManager.registerTool(current)
+      // @ts-expect-error Default fixtures require inline options.
+      await webmcp.toolManager.registerTool(base, options)
       expect(webmcp.listTools()).not.toHaveTool('missing')
       await webmcp.registrar.registerTool(createMockTool({ name: 'dynamic', description: 'Mock', result: true }))
       expect(webmcp).toHaveToolCount(1)
@@ -191,6 +211,19 @@ try {
       // @ts-expect-error Dynamic tool output cannot be trusted as a string.
       const unsafe: string = result.value
       void unsafe
+    })
+    createWebMcpTest({ target: 'draft-2026-12-24' })('previous', async ({ webmcp }) => {
+      await webmcp.toolManager.registerTool(base, options)
+      // @ts-expect-error Historical fixtures require separate options.
+      await webmcp.toolManager.registerTool(current)
+    })
+    declare const target: 'latest' | 'draft-2026-12-24'
+    createWebMcpTest({ target })('dynamic', async ({ webmcp }) => {
+      if (webmcp.target === 'draft-2026-12-29') {
+        await webmcp.toolManager.registerTool(current)
+      } else {
+        await webmcp.toolManager.registerTool(base, options)
+      }
     })
     createWebMcpTest({ timeoutMs: 100, history: { captureInput: true, maxEntries: 10 } }).extend<{ application: string }>({ application: 'ready' })
   `,

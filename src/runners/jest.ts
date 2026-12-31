@@ -1,6 +1,8 @@
 import { afterEach, beforeEach } from '@jest/globals'
 import type { AsymmetricMatcher, MatcherFunction } from 'expect'
-import type { WebMcpSetupOptions, WebMcpTestkit } from '../core/types.js'
+import type { WebMcpTarget } from '../core/targets/profiles.js'
+import type { TargetTestkit } from '../core/targets/types.js'
+import type { WebMcpSetupOptions } from '../core/types.js'
 import { toolMatchers } from '../matchers/toolMatchers.js'
 import type {
   MatcherArgs,
@@ -13,6 +15,7 @@ export type { WebMcpSetupOptions } from '../core/types.js'
 
 /**
  * Registers per-test Jest hooks in the current suite; use with sequential tests.
+ * @template T - Protocol snapshot or alias inferred from the setup options.
  * @param options - Validation, history and default timeout settings.
  * @returns An accessor to call inside a test or a later beforeEach hook.
  *
@@ -30,9 +33,9 @@ export type { WebMcpSetupOptions } from '../core/types.js'
  * })
  * ```
  */
-export function setupWebMcp(
-  options: WebMcpSetupOptions = {},
-): () => WebMcpTestkit {
+export function setupWebMcp<T extends WebMcpTarget = 'latest'>(
+  options: WebMcpSetupOptions<T> = {},
+): () => TargetTestkit<T> {
   const lifecycle = createWebMcpLifecycle(options)
 
   beforeEach(lifecycle.beforeEach)

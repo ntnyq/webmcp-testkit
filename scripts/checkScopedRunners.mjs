@@ -99,6 +99,24 @@ function runLifecycle(root, cwd, runner) {
 }
 
 /**
+ * @param {boolean} node - Whether setup runs inside a Node.js test.
+ * @param {string} context - Callback parameter for the host test context.
+ * @returns {string} Type checks for the December 24 registration signature.
+ */
+function previousTargetCheck(node, context) {
+  return `
+      const ping = { name: 'ping', execute: () => true }
+      const options = { signal: new AbortController().signal }
+      ${node ? 'test' : "createWebMcpTest({ target: 'draft-2026-12-24' })"}('previous', async (${context}) => {
+        const previous = ${node ? "setupWebMcp(t, { target: 'draft-2026-12-24' })" : 'webmcp'}
+        await previous.toolManager.registerTool(ping, options)
+        // @ts-expect-error Historical fixtures require separate options.
+        await previous.toolManager.registerTool({ ...ping, ...options })
+      })
+  `
+}
+
+/**
  * @param {string} cwd
  * @param {string} runner
  */
@@ -125,8 +143,13 @@ function writeConsumer(cwd, runner) {
     join(cwd, 'consumer.ts'),
     `
       ${imports}
+      ${previousTargetCheck(node, context)}
       test('typed consumer', async (${context}) => {
         const kit = ${kit}
+        const latest: 'draft-2026-12-29' = kit.target
+        await kit.toolManager.registerTool({ ...ping, ...options })
+        // @ts-expect-error Default fixtures require inline options.
+        await kit.toolManager.registerTool(ping, options)
         ${
           node
             ? ''

@@ -29,7 +29,7 @@ test('resolves the plugin aliases without exposing both registration APIs', () =
 
   expect(DEFAULT_TARGET).toBe('latest')
   expect(TARGET_ALIASES).toStrictEqual({
-    latest: 'draft-2026-12-24',
+    latest: 'draft-2026-12-29',
     'chrome-latest': 'chrome-2026-12-24',
   })
   expect(kit.target).toBe(TARGET_ALIASES.latest)
@@ -182,15 +182,17 @@ test('checks annotation vocabularies, layouts and exposure grants', async () => 
     }),
   ).rejects.toMatchObject({ code: 'INVALID_TOOL' })
   await expect(
-    kit.toolManager.registerTool(nested, {
+    kit.toolManager.registerTool({
+      ...nested,
       composedUnderAncestorOrigins: ['*', 'https://shop.test'],
     }),
   ).rejects.toMatchObject({ code: 'INVALID_OPTIONS' })
   await expect(
     // @ts-expect-error The old spelling is unavailable on latest.
-    kit.toolManager.registerTool(nested, { exposedTo: [] }),
+    kit.toolManager.registerTool({ ...nested, exposedTo: [] }),
   ).rejects.toMatchObject({ code: 'INVALID_OPTIONS' })
-  await kit.toolManager.registerTool(nested, {
+  await kit.toolManager.registerTool({
+    ...nested,
     composedUnderAncestorOrigins: ['*'],
   })
   await old.modelContext.registerTool(flat, {
@@ -268,9 +270,79 @@ test('keeps helper fixtures available when the manager requires nested schemas',
   kit.dispose()
 })
 
-test.each(['chrome-latest', 'chrome-2026-12-24'] as const)(
+test('the shared registrar uses only separate lifetime and origin options', async () => {
+  const provider = createWebMcpTestkit({
+    validator,
+    origin: 'https://cart.test',
+  })
+  const consumer = createWebMcpTestkit({
+    validator,
+    origin: 'https://shop.test',
+  })
+  const inline = new AbortController()
+  const separate = new AbortController()
+
+  try {
+    const source = consumer.createToolSource({
+      target: provider,
+      fromOrigins: ['https://cart.test'],
+    })
+    const tool = {
+      ...nested,
+      signal: inline.signal,
+      exposedToOrigins: ['https://shop.test'],
+    }
+
+    // @ts-expect-error JavaScript can supply inline options that the registrar ignores.
+    await provider.registrar.registerTool(tool, { signal: separate.signal })
+    await provider.registrar.registerTool(
+      { ...nested, name: 'shared' },
+      {
+        signal: separate.signal,
+        exposedToOrigins: ['https://shop.test'],
+      },
+    )
+    inline.abort()
+    await Promise.resolve()
+    expect(provider.listTools()).toHaveLength(2)
+    expect(source.tools.map(item => item.name)).toStrictEqual(['shared'])
+    separate.abort()
+    await Promise.resolve()
+    expect(provider.listTools()).toHaveLength(0)
+    expect(source.tools).toHaveLength(0)
+  } finally {
+    provider.dispose()
+    consumer.dispose()
+  }
+})
+
+test('reads only separate registration options on the December 24 draft', async () => {
+  const kit = createWebMcpTestkit({ validator, target: 'draft-2026-12-24' })
+  const inline = new AbortController()
+  const separate = new AbortController()
+
+  try {
+    const tool = { ...nested, signal: inline.signal }
+
+    // @ts-expect-error The earlier draft ignores inline registration options.
+    await kit.toolManager.registerTool(tool, { signal: separate.signal })
+    inline.abort()
+    expect(kit.listTools()).toHaveLength(1)
+    separate.abort()
+    expect(kit.listTools()).toHaveLength(0)
+  } finally {
+    kit.dispose()
+  }
+})
+
+test.each([
+  ['latest', 'draft-2026-12-29'],
+  ['draft-2026-12-29', 'draft-2026-12-29'],
+  ['chrome-latest', 'chrome-2026-12-24'],
+  ['chrome-2026-12-24', 'chrome-2026-12-24'],
+] as const)(
   '%s reads only inline origin grants and registration signals',
-  async target => {
+  async (target, snapshot) => {
     const provider = createWebMcpTestkit({
       target,
       validator,
@@ -289,7 +361,7 @@ test.each(['chrome-latest', 'chrome-2026-12-24'] as const)(
     const { toolManager } = provider
 
     try {
-      expect(provider.target).toBe('chrome-2026-12-24')
+      expect(provider.target).toBe(snapshot)
       await expect(
         toolManager.registerTool({
           ...nested,
@@ -304,7 +376,7 @@ test.each(['chrome-latest', 'chrome-2026-12-24'] as const)(
         exposedToOrigins: ['https://shop.test'],
       }
 
-      // @ts-expect-error Chromium ignores the second argument from JavaScript.
+      // @ts-expect-error Single-dictionary receivers ignore the second argument from JavaScript.
       await toolManager.registerTool({ ...nested, name: 'private' }, options)
       await toolManager.registerTool({
         ...nested,

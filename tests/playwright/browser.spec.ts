@@ -1,17 +1,26 @@
+import { DEFAULT_TARGET, TARGET_ALIASES } from 'webmcp-testkit'
 import { test, expect } from 'webmcp-testkit/playwright'
 
 const url = 'https://shop.test/'
-const html = `<output>0</output>
+
+function registrationPage(mode: 'inline' | 'separate' | 'native') {
+  return `<output>0</output>
 <script>
 const schema={type:'object',properties:{count:{type:'integer'}}}
 const controller=new AbortController()
 function register(name,execute){
   const description='Cart '+name
-  return window.toolManager.registerTool({
+  const tool = {
     name,
     naturalLanguageProperties:{description,inputSchema:schema,outputSchema:schema},
     execute,
-  },{signal:controller.signal})
+  }
+  const signal = controller.signal
+  const mode = '${mode}'
+  if (mode === 'inline') return window.toolManager.registerTool({...tool,signal})
+  if (mode === 'separate') return window.toolManager.registerTool(tool,{signal})
+  // Unpinned native browsers may read the signal from either position.
+  return window.toolManager.registerTool({...tool,signal},{signal})
 }
 register('increment',async ({count})=>{
   const output=document.querySelector('output')
@@ -25,13 +34,39 @@ register('slow',async (_, {signal})=>{
   return new Promise(()=>{})
 })
 </script>`
+}
 
-test.beforeEach(async ({ page, webmcp }) => {
+test.beforeEach(async ({ page, webmcp, webmcpMode, webmcpTarget }) => {
+  test.skip(
+    webmcpMode === 'native' && webmcpTarget === 'draft-2026-12-24',
+    'The historical draft is simulated only in injected mode.',
+  )
+  const target = webmcpTarget ?? DEFAULT_TARGET
+  const snapshot =
+    target === 'latest' || target === 'chrome-latest'
+      ? TARGET_ALIASES[target]
+      : target
+  const html = registrationPage(
+    webmcpMode === 'native' && !webmcpTarget
+      ? 'native'
+      : snapshot === 'draft-2026-12-29' || snapshot === 'chrome-2026-12-24'
+        ? 'inline'
+        : 'separate',
+  )
+
   await page.route(url, route =>
     route.fulfill({ contentType: 'text/html', body: html }),
   )
   await page.goto(url)
   await webmcp.waitForTool('increment')
+})
+
+test.describe('December 24 draft', () => {
+  test.use({ webmcpTarget: 'draft-2026-12-24' })
+  test('unregisters tools with a separate signal', async ({ page, webmcp }) => {
+    await page.evaluate('controller.abort()')
+    await expect.poll(() => webmcp.listTools()).toEqual([])
+  })
 })
 
 test('executes once and exports detached metadata', async ({
