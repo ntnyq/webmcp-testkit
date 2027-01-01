@@ -82,17 +82,27 @@ function choices(group: Group) {
     ? { type: 'string', enum: [...new Set(values)] }
     : { not: {} }
 
-  if (first.type === 'select-multiple' || first.type === 'checkbox') {
-    return {
-      type: 'array',
-      items: item,
-      uniqueItems: true,
-      ...(first instanceof HTMLSelectElement
-        && first.required && { minItems: 1 }),
-    }
+  if (first.type !== 'select-multiple' && first.type !== 'checkbox') {
+    return item
   }
 
-  return item
+  const arraySchema = { type: 'array', items: item, uniqueItems: true }
+
+  if (first.type === 'select-multiple') {
+    return first.required ? { ...arraySchema, minItems: 1 } : arraySchema
+  }
+
+  // Each required checkbox must be checked. One value checks all matching boxes.
+  const requiredValues = new Set(
+    group
+      .filter(field => field.type === 'checkbox' && field.required)
+      .map(field => field.value),
+  )
+  const allOf = Array.from(requiredValues, value => ({
+    contains: { const: value },
+  }))
+
+  return allOf.length ? { ...arraySchema, allOf } : arraySchema
 }
 
 /**

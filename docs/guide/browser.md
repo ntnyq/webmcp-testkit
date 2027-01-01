@@ -113,7 +113,9 @@ const result = await webmcp.callTool('search', { query: 'apple' })
 expect(result.value).toEqual({ query: 'apple' })
 ```
 
-Injected mode maps named controls to strings, numbers, booleans or enumerations. Multiple selects and checkbox groups accept string arrays. Disabled, hidden, password, file and button controls are excluded. After schema validation the kit fills supplied fields and fires `input` and `change`.
+Injected mode maps named controls to strings, numbers, booleans or enumerations. Multiple selects and checkbox groups accept string arrays. Disabled, hidden, password, file and button controls are excluded.
+
+For checkboxes sharing a name, the array must include the value of every `required` checkbox. If any required value is missing, the call fails with `INVALID_INPUT` and the form stays unchanged. After schema validation the kit fills supplied fields and fires `input` and `change`.
 
 Without `toolautosubmit`, save the call promise, wait for the fields to fill, click Submit and then await the result. During submission call `preventDefault()` before `respondWith()`. Injected mode dispatches a synthetic submit event for automatic submission, suppresses default navigation and returns `null` for an unhandled submission. Only one invocation can use a form at a time.
 

@@ -134,6 +134,59 @@ test.describe('injected registry', () => {
     await expect(page.locator('select')).toHaveValues(['blue'])
   })
 
+  test('rejects a missing required checkbox before filling any fields', async ({
+    page,
+    webmcp,
+  }) => {
+    await page.setContent(`<form toolname="options" tooldescription="Choose options" toolautosubmit>
+      <input name="note" value="original">
+      <input type="checkbox" name="extras" value="a" required checked>
+      <input type="checkbox" name="extras" value="b">
+    </form>`)
+    await webmcp.waitForTool('options')
+
+    await expect(
+      webmcp.callTool('options', { note: 'changed', extras: ['b'] }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(page.locator('[name=note]')).toHaveValue('original')
+    await expect(page.locator('[value="a"]')).toBeChecked()
+    await expect(page.locator('[value="b"]')).not.toBeChecked()
+
+    await webmcp.callTool('options', { extras: ['a', 'b'] })
+    await expect(page.locator('[value="b"]')).toBeChecked()
+  })
+
+  test('validates each distinct required checkbox value', async ({
+    page,
+    webmcp,
+  }) => {
+    await page.setContent(`<form toolname="options" tooldescription="Choose options" toolautosubmit>
+      <input type="checkbox" name="extras" value="a">
+      <input type="checkbox" name="extras" value="b" required>
+      <input type="checkbox" name="extras" value="b" required>
+      <input type="checkbox" name="extras" value="c" required>
+    </form>`)
+    const metadata = await webmcp.waitForTool('options')
+
+    expect(metadata.inputSchema).toMatchObject({
+      required: ['extras'],
+      properties: {
+        extras: {
+          allOf: [{ contains: { const: 'b' } }, { contains: { const: 'c' } }],
+        },
+      },
+    })
+
+    for (const extras of [[], ['a', 'b'], ['a', 'c']]) {
+      await expect(
+        webmcp.callTool('options', { extras }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    }
+
+    await webmcp.callTool('options', { extras: ['c', 'b'] })
+    await expect(page.locator('[name=extras]:checked')).toHaveCount(3)
+  })
+
   test('accepts delegated responses and controls named elements', async ({
     page,
     webmcp,

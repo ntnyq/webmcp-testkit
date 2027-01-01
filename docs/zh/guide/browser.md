@@ -113,7 +113,9 @@ const result = await webmcp.callTool('search', { query: 'apple' })
 expect(result.value).toEqual({ query: 'apple' })
 ```
 
-注入模式将具名控件映射为字符串、数字、布尔值或枚举，多选框和同名复选框组接受字符串数组。禁用、隐藏、密码、文件和按钮控件不参与参数生成。校验通过后只填写传入的字段，并派发 `input` 和 `change` 事件。
+注入模式将具名控件映射为字符串、数字、布尔值或枚举，多选框和同名复选框组接受字符串数组。禁用、隐藏、密码、文件和按钮控件不参与参数生成。
+
+同名复选框组中，每个标记为 `required` 的选项值都必须出现在数组中。缺少任一必选值时，调用返回 `INVALID_INPUT` 错误，表单保持不变。校验通过后只填写传入的字段，并派发 `input` 和 `change` 事件。
 
 省略 `toolautosubmit` 时，先保存调用的 Promise，等待字段填好后点击提交按钮，再等待调用结果。处理函数须在提交事件期间先调用 `preventDefault()` 再调用 `respondWith()`。注入模式在自动提交时派发合成的 `submit` 事件，并拦截默认导航，未提供响应时返回 `null`。同一表单每次只接受一个调用。
 
