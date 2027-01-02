@@ -1,6 +1,6 @@
 {
   "name": "webmcp-testkit",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Deterministic WebMCP tool testing for Vitest, Jest, Mocha, Node.js, Bun, Rstest and Playwright",
   "keywords": [
     "bun",
