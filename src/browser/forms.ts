@@ -106,6 +106,20 @@ function choices(group: Group) {
 }
 
 /**
+ * Maps numeric constraints, including HTML's default range of 0 to 100.
+ * @param field - A number or range input.
+ * @returns Numeric schema with explicit bounds overriding either default.
+ */
+function numericProperty(field: HTMLInputElement) {
+  return {
+    type: 'number',
+    ...(field.type === 'range' && { minimum: 0, maximum: 100 }),
+    ...(field.min && { minimum: Number(field.min) }),
+    ...(field.max && { maximum: Number(field.max) }),
+  }
+}
+
+/**
  * Maps common HTML constraints to JSON Schema before any DOM writes.
  * @param group - Fields with a shared name.
  * @returns Input property for one tool argument.
@@ -130,11 +144,7 @@ function property(group: Group) {
     field instanceof HTMLInputElement
     && ['number', 'range'].includes(field.type)
   ) {
-    return {
-      type: 'number',
-      ...(field.min && { minimum: Number(field.min) }),
-      ...(field.max && { maximum: Number(field.max) }),
-    }
+    return numericProperty(field)
   }
 
   return {

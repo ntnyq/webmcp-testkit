@@ -134,6 +134,40 @@ test.describe('injected registry', () => {
     await expect(page.locator('select')).toHaveValues(['blue'])
   })
 
+  test('rejects values outside default range bounds before filling any fields', async ({
+    page,
+    webmcp,
+  }) => {
+    await page.setContent(`<form toolname="settings" tooldescription="Settings" toolautosubmit>
+      <input name="note" value="original">
+      <input type="range" name="volume" value="40">
+      <input type="range" name="low" min="-10">
+      <input type="range" name="high" max="200">
+    </form>`)
+    const metadata = await webmcp.waitForTool('settings')
+
+    for (const volume of [-1, 150]) {
+      await expect(
+        webmcp.callTool('settings', { note: 'changed', volume }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(page.locator('[name=note]')).toHaveValue('original')
+      await expect(page.locator('[name=volume]')).toHaveValue('40')
+    }
+
+    expect(metadata.inputSchema).toMatchObject({
+      properties: {
+        volume: { type: 'number', minimum: 0, maximum: 100 },
+        low: { minimum: -10, maximum: 100 },
+        high: { minimum: 0, maximum: 200 },
+      },
+    })
+
+    for (const volume of [0, 100]) {
+      await webmcp.callTool('settings', { volume })
+      await expect(page.locator('[name=volume]')).toHaveValue(String(volume))
+    }
+  })
+
   test('rejects a missing required checkbox before filling any fields', async ({
     page,
     webmcp,
